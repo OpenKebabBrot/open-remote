@@ -1,0 +1,14 @@
+# Rust
+/receiver/target/
+
+# Flutter / Dart
+/app/.dart_tool/
+/app/.packages
+/app/build/
+/app/.flutter-plugins
+/app/.flutter-plugins-dependencies
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
