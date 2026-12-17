@@ -1,17 +1,20 @@
-# open_remote_app
+# open-remote app (Handy)
 
-A new Flutter project.
+Flutter-App für Android und iOS: mit dem PC verbinden (IP + PIN), Touchpad, Tastatur, Medientasten.
 
-## Getting Started
+## Bauen
 
-This project is a starting point for a Flutter application.
+Voraussetzung: [Flutter](https://docs.flutter.dev/get-started/install) (stable).
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+cd app
+flutter pub get
+flutter run                     # auf angeschlossenem Gerät/Emulator
+flutter build apk --release     # Android → build/app/outputs/flutter-apk/app-release.apk
+flutter build ios --release --no-codesign   # iOS, nur auf macOS mit Xcode
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Plattform-Einstellungen
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Android:** `INTERNET`-Berechtigung und `usesCleartextTraffic` (für `ws://` im LAN) sind in `android/app/src/main/AndroidManifest.xml` gesetzt.
+- **iOS:** `NSLocalNetworkUsageDescription`, `NSBonjourServices` (`_openremote._tcp`) und `NSAllowsLocalNetworking` in `ios/Runner/Info.plist`.

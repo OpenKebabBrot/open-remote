@@ -3,6 +3,7 @@ name: Build open-remote
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -74,3 +75,25 @@ jobs:
         with:
           name: open-remote-app-ios-unsigned
           path: app/build/ipa/open-remote-unsigned.ipa
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [receiver-windows, receiver-linux, app-android, app-ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Rename files
+        run: |
+          mkdir out
+          cp dist/open-remote-receiver-windows/open-remote-receiver.exe out/open-remote-receiver-windows.exe
+          cp dist/open-remote-receiver-linux-x86_64/open-remote-receiver out/open-remote-receiver-linux-x86_64
+          cp dist/open-remote-app-android/app-release.apk out/open-remote-android.apk
+          cp dist/open-remote-app-ios-unsigned/open-remote-unsigned.ipa out/open-remote-ios-unsigned.ipa
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true

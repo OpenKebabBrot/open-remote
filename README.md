@@ -1,52 +1,98 @@
 # open-remote
 
-Open-Source PC Remote Receiver & Mobile Controller — lokal im eigenen WLAN oder Tailscale-Netz, ohne Cloud und ohne Account.
+Steuere deinen PC vom Handy aus: Touchpad, Tastatur und Medientasten. Läuft nur in deinem eigenen WLAN oder Tailscale-Netz, ohne Cloud und ohne Account.
 
-## Architektur
+> Status: **v0.1, Phase 1 (Kern)**. Funktioniert, ist aber noch jung. Bildschirm-Übertragung kommt in Phase 2.
 
-```text
-open-remote/
-├── protocol.md          # Gemeinsames WebSocket- & Discovery-Protokoll (v1)
-├── receiver/            # Rust: PC-Receiver (WebSocket-Server, mDNS, Input-Steuerung)
-├── app/                 # Flutter: Handy-App (Discovery, Pairing, Touchpad, Tastatur, Quick-Actions)
-└── .github/workflows/   # CI-Builds für Windows (.exe) und Android (.apk)
-```
+## So funktioniert's
 
-## Phasen
+1. Auf dem **PC** läuft der *Receiver* und zeigt beim Start einen 6-stelligen **PIN**.
+2. In der **Handy-App** gibst du die IP-Adresse des PCs und den PIN ein.
+3. Fertig. Das Handy merkt sich die Kopplung, der PIN wird nur beim ersten Mal gebraucht.
 
-- **Phase 1 (Kern — aktuell):**
-  - Auto-Discovery im LAN (mDNS `_openremote._tcp.local.`) + manuelle IP (für Tailscale)
-  - Einmaliges Pairing per 6-stelligem PIN → Session-Token
-  - Touchpad (Maus bewegen, Links-/Rechtsklick, Doppelklick, Scrollen)
-  - Tastatur (Text tippen, Sondertasten wie Enter, Backspace, Escape, Shortcuts)
-  - Quick-Actions (Lautstärke, Play/Pause, Nächster/Vorheriger Track, Bildschirm sperren)
-- **Phase 2:** Live-Bildschirm (WebRTC / H.264-Stream + Touch-Steuerung)
-- **Phase 3:** Extras nach Bedarf (Dateiübertragung, Gamepad-Layouts, Clipboard-Sync)
+## Download
 
-## Schnellstart (lokal)
+Fertige Dateien gibt es unter **[Releases](https://github.com/OpenKebabBrot/open-remote/releases/latest)**:
 
-### PC-Receiver (Rust)
+| Gerät | Datei |
+|---|---|
+| Windows-PC | `open-remote-receiver-windows.exe` |
+| Linux-PC (x86_64) | `open-remote-receiver-linux-x86_64` |
+| Android-Handy | `open-remote-android.apk` |
+| iPhone | `open-remote-ios-unsigned.ipa` (siehe Hinweise unten) |
+
+## Installation
+
+### PC: Windows
+1. `open-remote-receiver-windows.exe` herunterladen und doppelklicken.
+2. Bei „Der Computer wurde durch Windows geschützt“: **Weitere Informationen → Trotzdem ausführen** (die Datei ist nicht signiert).
+3. Fragt die Windows-Firewall nach, **privaten Netzwerken** den Zugriff erlauben.
+4. Das Konsolenfenster zeigt den **PIN**. Fenster offen lassen, solange du steuern willst.
+
+### PC: Linux
 ```bash
-cd receiver
-cargo run --release
+chmod +x open-remote-receiver-linux-x86_64
+./open-remote-receiver-linux-x86_64
 ```
-Der Receiver startet auf Port `7878`, kündigt sich per mDNS im lokalen Netz an und zeigt beim Start den 6-stelligen Pairing-PIN sowie die lokale/Tailscale-Adresse an.
+- Braucht eine **X11-Sitzung** (oder XWayland). Unter reinem Wayland, z. B. bei GNOME, beim Anmelden **„GNOME on Xorg“** wählen.
+- Firewall: Port **7878/TCP** freigeben, z. B. `sudo ufw allow 7878/tcp`.
 
-### Handy-App (Flutter)
+### Handy: Android
+1. `open-remote-android.apk` auf dem Handy herunterladen und öffnen.
+2. Wenn gefragt: **Installation aus unbekannten Quellen** für den Browser/Dateimanager erlauben.
+
+### Handy: iPhone
+Apple erlaubt keine Installation von Apps außerhalb des App Stores ohne Signatur. Die `.ipa` ist deshalb **unsigniert**:
+1. Auf dem PC/Mac [Sideloadly](https://sideloadly.io) oder [AltStore](https://altstore.io) installieren.
+2. iPhone per Kabel verbinden, die `.ipa` reinziehen und mit deiner Apple-ID signieren.
+3. Auf dem iPhone: **Einstellungen → Allgemein → VPN & Geräteverwaltung** → deiner Apple-ID vertrauen.
+4. Beim ersten Start die Frage nach dem **lokalen Netzwerk** erlauben.
+
+Mit einer kostenlosen Apple-ID läuft die App **7 Tage** und muss danach neu signiert werden.
+
+## Verbinden
+
+1. PC und Handy müssen im **selben WLAN** sein, oder beide im selben **Tailscale**-Netz.
+2. IP-Adresse des PCs herausfinden:
+   - Windows: `ipconfig` → „IPv4-Adresse“
+   - Linux: `ip -4 addr` oder `hostname -I`
+   - Tailscale: die `100.x.y.z`-Adresse aus der Tailscale-App
+3. In der App IP und PIN eingeben und verbinden.
+
+## Probleme?
+
+| Problem | Lösung |
+|---|---|
+| App verbindet nicht | Gleiches Netz? Läuft der Receiver noch? Port 7878 in der Firewall frei? |
+| PIN falsch | Der PIN ändert sich bei jedem Neustart des Receivers, neuen PIN vom PC ablesen. |
+| Linux: „braucht eine X11-Sitzung“ | Mit Xorg statt Wayland anmelden (siehe oben). |
+| iPhone: App startet nicht mehr | 7 Tage abgelaufen, mit Sideloadly/AltStore neu signieren. |
+
+## Sicherheit
+
+- Kein Server im Internet: Handy und PC sprechen direkt miteinander.
+- Steuern darf nur, wer den PIN kennt bzw. danach einen gespeicherten Token hat.
+- Die Verbindung ist in v0.1 **nicht verschlüsselt** (`ws://`). Nur in vertrauenswürdigen Netzen oder über Tailscale (dort ist die Verbindung verschlüsselt) nutzen.
+
+## Selbst bauen
+
+- PC-Receiver (Rust): siehe [`receiver/README.md`](receiver/README.md)
+- Handy-App (Flutter): siehe [`app/README.md`](app/README.md)
+- Protokoll: [`protocol.md`](protocol.md)
+
+## Roadmap
+
+- **Phase 1 (jetzt):** Pairing per PIN, Touchpad, Tastatur, Medientasten, Bildschirm sperren
+- **Phase 2:** Live-Bildschirm mit Touch-Steuerung
+- **Phase 3:** Dateiübertragung, Gamepad, Zwischenablage, automatische PC-Suche in der App
+
+## Neue Version veröffentlichen (Maintainer)
+
 ```bash
-cd app
-flutter pub get
-flutter run
+git tag v0.1.0 && git push origin v0.1.0
 ```
-Alternativ erzeugt der GitHub-Actions-Workflow automatisch Windows- und Android-Builds.
+GitHub Actions baut alle vier Plattformen und hängt die Dateien automatisch an ein neues Release.
 
-## Plattformen
+## Lizenz
 
-| Teil | Plattform | Build-Artefakt (GitHub Actions) |
-|---|---|---|
-| Receiver (PC) | Windows | `open-remote-receiver-windows` (.exe) |
-| Receiver (PC) | Linux x86_64 | `open-remote-receiver-linux-x86_64` (X11/XWayland-Sitzung nötig) |
-| App (Handy) | Android | `open-remote-app-android` (.apk) |
-| App (Handy) | iOS | `open-remote-app-ios-unsigned` (.ipa, unsigniert – Installation per Sideloadly/AltStore mit eigener Apple-ID) |
-
-Linux: Binary ausführbar machen (`chmod +x open-remote-receiver`) und starten; Port 7878/TCP in der Firewall freigeben.
+MIT, siehe [`LICENSE`](LICENSE).
