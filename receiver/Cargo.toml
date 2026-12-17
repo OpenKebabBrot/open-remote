@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 axum = { version = "0.7", features = ["ws"] }
-enigo = "0.2"
+enigo = { version = "0.2", default-features = false, features = ["x11rb"] }
 futures-util = "0.3"
 hostname = "0.4"
 mdns-sd = "0.11"

@@ -21,6 +21,20 @@ jobs:
           name: open-remote-receiver-windows
           path: receiver/target/release/open-remote-receiver.exe
 
+  receiver-linux:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: receiver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-remote-receiver-linux-x86_64
+          path: receiver/target/release/open-remote-receiver
+
   app-android:
     runs-on: ubuntu-latest
     defaults:
@@ -31,10 +45,31 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter create . --platforms=android --project-name open_remote_app
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: open-remote-app-android
           path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  app-ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qr open-remote-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-remote-app-ios-unsigned
+          path: app/build/ipa/open-remote-unsigned.ipa

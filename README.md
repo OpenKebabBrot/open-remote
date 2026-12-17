@@ -39,3 +39,14 @@ flutter pub get
 flutter run
 ```
 Alternativ erzeugt der GitHub-Actions-Workflow automatisch Windows- und Android-Builds.
+
+## Plattformen
+
+| Teil | Plattform | Build-Artefakt (GitHub Actions) |
+|---|---|---|
+| Receiver (PC) | Windows | `open-remote-receiver-windows` (.exe) |
+| Receiver (PC) | Linux x86_64 | `open-remote-receiver-linux-x86_64` (X11/XWayland-Sitzung nötig) |
+| App (Handy) | Android | `open-remote-app-android` (.apk) |
+| App (Handy) | iOS | `open-remote-app-ios-unsigned` (.ipa, unsigniert – Installation per Sideloadly/AltStore mit eigener Apple-ID) |
+
+Linux: Binary ausführbar machen (`chmod +x open-remote-receiver`) und starten; Port 7878/TCP in der Firewall freigeben.

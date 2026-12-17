@@ -63,7 +63,15 @@ async fn main() {
         .and_then(|h| h.into_string().ok())
         .unwrap_or_else(|| "open-remote-pc".to_string());
     let pin = generate_pin();
-    let input = InputController::new().expect("InputController konnte nicht initialisiert werden");
+    let input = match InputController::new() {
+        Ok(i) => i,
+        Err(e) => {
+            eprintln!("Fehler: Maus/Tastatur-Steuerung nicht verfügbar ({e}).");
+            #[cfg(target_os = "linux")]
+            eprintln!("Linux: Der Receiver braucht eine X11-Sitzung (bzw. XWayland). Auf reinem Wayland z. B. GNOME unter Anmeldung \"GNOME on Xorg\" wählen.");
+            std::process::exit(1);
+        }
+    };
 
     let _mdns = start_mdns(&host);
 
