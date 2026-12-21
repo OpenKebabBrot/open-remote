@@ -38,6 +38,8 @@ jobs:
 
   app-android:
     runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     defaults:
       run:
         working-directory: app
@@ -47,7 +49,26 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Version aus Tag
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "BUILD_ARGS=--build-name=${GITHUB_REF_NAME#v} --build-number=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
+      - name: Release-Schlüssel einrichten
+        if: ${{ env.HAS_KEYSTORE == 'true' }}
+        shell: bash
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Tag-Builds brauchen den Release-Schlüssel
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && env.HAS_KEYSTORE != 'true' }}
+        run: echo "::error::ANDROID_KEYSTORE_BASE64 fehlt – Release würde nicht update-fähig signiert" && exit 1
+      - run: flutter build apk --release $BUILD_ARGS
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: open-remote-app-android
@@ -65,7 +86,12 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign
+      - name: Version aus Tag
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "BUILD_ARGS=--build-name=${GITHUB_REF_NAME#v} --build-number=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
+      - run: flutter build ios --release --no-codesign $BUILD_ARGS
       - name: Package unsigned IPA
         run: |
           mkdir -p build/ipa/Payload

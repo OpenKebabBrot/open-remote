@@ -38,8 +38,18 @@ chmod +x open-remote-receiver-linux-x86_64
 - Firewall: Port **7878/TCP** freigeben, z. B. `sudo ufw allow 7878/tcp`.
 
 ### Handy: Android
-1. `open-remote-android.apk` auf dem Handy herunterladen und öffnen.
-2. Wenn gefragt: **Installation aus unbekannten Quellen** für den Browser/Dateimanager erlauben.
+
+**Empfohlen, mit automatischen Updates: [Obtainium](https://github.com/ImranR98/Obtainium)**
+1. Obtainium installieren und öffnen → **Add App**.
+2. Als URL `https://github.com/OpenKebabBrot/open-remote` eintragen → **Add**.
+3. **Install** antippen. Obtainium meldet sich ab jetzt bei jeder neuen Version, ein Tipp genügt zum Aktualisieren.
+
+**Ohne Obtainium:** `open-remote-android.apk` aus dem neuesten Release herunterladen und öffnen. Wenn gefragt, **Installation aus unbekannten Quellen** erlauben. Neue Versionen lassen sich einfach darüber installieren.
+
+> Wer v0.1.0 installiert hat: einmal deinstallieren. v0.1.0 war noch mit einem wechselnden Schlüssel signiert; ab v0.1.1 sind alle Versionen normale Updates.
+
+Signatur-Fingerabdruck (SHA-256) der offiziellen APKs:
+`6B:5D:5C:2E:56:C8:70:E9:18:E9:0A:4A:65:EF:0A:62:DC:23:7A:1A:9B:39:63:24:D4:F9:86:DE:82:32:44:1B`
 
 ### Handy: iPhone
 Apple erlaubt keine Installation von Apps außerhalb des App Stores ohne Signatur. Die `.ipa` ist deshalb **unsigniert**:
@@ -91,7 +101,7 @@ Mit einer kostenlosen Apple-ID läuft die App **7 Tage** und muss danach neu sig
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
-GitHub Actions baut alle vier Plattformen und hängt die Dateien automatisch an ein neues Release.
+GitHub Actions baut alle vier Plattformen und hängt die Dateien automatisch an ein neues Release. Die Versionsnummer der Apps kommt aus dem Tag (`v0.1.1` → `0.1.1`), die Build-Nummer steigt automatisch. Android-Releases brauchen die Repo-Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`, sonst bricht der Build ab.
 
 ## Lizenz
 
