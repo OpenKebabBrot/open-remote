@@ -1,3 +1,4 @@
+mod auth;
 mod input;
 mod protocol;
 
@@ -11,14 +12,13 @@ use axum::{
     Router,
 };
 use mdns_sd::{ServiceDaemon, ServiceInfo};
-use rand::Rng;
 use std::{
-    collections::HashSet,
     net::SocketAddr,
     sync::{Arc, Mutex},
 };
 use tracing::{info, warn};
 
+use auth::Auth;
 use input::InputController;
 use protocol::{ClientMessage, ServerMessage};
 
@@ -26,19 +26,8 @@ const PORT: u16 = 7878;
 
 struct AppState {
     host: String,
-    pin: String,
-    tokens: Mutex<HashSet<String>>,
+    auth: Mutex<Auth>,
     input: Mutex<InputController>,
-}
-
-fn generate_pin() -> String {
-    let n: u32 = rand::thread_rng().gen_range(100_000..1_000_000);
-    n.to_string()
-}
-
-fn generate_token() -> String {
-    let bytes: [u8; 24] = rand::thread_rng().gen();
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn start_mdns(host: &str) -> Option<ServiceDaemon> {
@@ -62,7 +51,7 @@ async fn main() {
         .ok()
         .and_then(|h| h.into_string().ok())
         .unwrap_or_else(|| "open-remote-pc".to_string());
-    let pin = generate_pin();
+    let auth = Auth::load(auth::token_file());
     let input = match InputController::new() {
         Ok(i) => i,
         Err(e) => {
@@ -79,13 +68,12 @@ async fn main() {
     println!(" open-remote receiver");
     println!(" Host : {host}");
     println!(" Port : {PORT}");
-    println!(" PIN  : {pin}");
+    println!(" PIN  : {}", auth.pin);
     println!("========================================");
 
     let state = Arc::new(AppState {
         host,
-        pin,
-        tokens: Mutex::new(HashSet::new()),
+        auth: Mutex::new(auth),
         input: Mutex::new(input),
     });
 
@@ -110,6 +98,10 @@ async fn ws_handler(
 
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     let mut authed = false;
+    let nonce = auth::random_hex();
+    if send_json(&mut socket, &ServerMessage::Hello { nonce: nonce.clone() }).await.is_err() {
+        return;
+    }
 
     while let Some(Ok(msg)) = socket.recv().await {
         let Message::Text(text) = msg else {
@@ -123,49 +115,26 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
 
         match parsed {
             ClientMessage::Pair { pin, device_name } => {
-                if pin == state.pin {
-                    let token = generate_token();
-                    state.tokens.lock().unwrap().insert(token.clone());
-                    authed = true;
-                    info!("Gerät gekoppelt: {:?}", device_name);
-                    let _ = send_json(
-                        &mut socket,
-                        &ServerMessage::AuthOk {
-                            token,
-                            host: state.host.clone(),
-                        },
-                    )
-                    .await;
-                } else {
-                    let _ = send_json(
-                        &mut socket,
-                        &ServerMessage::AuthErr {
-                            reason: "invalid_pin".into(),
-                        },
-                    )
-                    .await;
-                }
+                let result = state.auth.lock().unwrap().pair(&pin);
+                let reply = match result {
+                    Ok(token) => {
+                        authed = true;
+                        info!("Gerät gekoppelt: {:?}", device_name);
+                        ServerMessage::AuthOk { token: Some(token), host: state.host.clone() }
+                    }
+                    Err(reason) => ServerMessage::AuthErr { reason: reason.into() },
+                };
+                let _ = send_json(&mut socket, &reply).await;
             }
-            ClientMessage::Auth { token } => {
-                if state.tokens.lock().unwrap().contains(&token) {
+            ClientMessage::Auth { proof } => {
+                let known = state.auth.lock().unwrap().check_proof(&nonce, &proof);
+                let reply = if known {
                     authed = true;
-                    let _ = send_json(
-                        &mut socket,
-                        &ServerMessage::AuthOk {
-                            token,
-                            host: state.host.clone(),
-                        },
-                    )
-                    .await;
+                    ServerMessage::AuthOk { token: None, host: state.host.clone() }
                 } else {
-                    let _ = send_json(
-                        &mut socket,
-                        &ServerMessage::AuthErr {
-                            reason: "invalid_token".into(),
-                        },
-                    )
-                    .await;
-                }
+                    ServerMessage::AuthErr { reason: "invalid_token".into() }
+                };
+                let _ = send_json(&mut socket, &reply).await;
             }
             ClientMessage::Ping => {
                 let _ = send_json(&mut socket, &ServerMessage::Pong).await;

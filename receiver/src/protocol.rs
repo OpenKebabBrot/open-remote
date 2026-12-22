@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
     Pair { pin: String, device_name: Option<String> },
-    Auth { token: String },
+    Auth { proof: String },
     MouseMove { dx: i32, dy: i32 },
     MouseClick { button: String },
     MouseScroll { dx: i32, dy: i32 },
@@ -17,7 +17,12 @@ pub enum ClientMessage {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
-    AuthOk { token: String, host: String },
+    Hello { nonce: String },
+    AuthOk {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        token: Option<String>,
+        host: String,
+    },
     AuthErr { reason: String },
     Pong,
 }

@@ -9,16 +9,19 @@
 - **Endpunkt:** `ws://<host>:7878/ws`
 - **Format:** JSON-Nachrichten (UTF-8 Text-Frames).
 - **Authentifizierung:**
-  1. Client sendet als erste Nachricht `pair` (mit dem 6-stelligen PIN vom PC) oder `auth` (mit gespeichertem Token).
-  2. Server antwortet mit `auth_ok` (inkl. `token` zum Speichern am Handy) oder `auth_err`.
-  3. Alle weiteren Kommandos werden erst nach erfolgreichem `auth_ok` ausgeführt.
+  1. Server sendet nach dem Verbinden `hello` mit einer zufälligen `nonce`.
+  2. Client antwortet mit `pair` (6-stellige PIN vom PC) oder `auth` mit `proof` = hex(HMAC-SHA256(Token, nonce)).
+  3. Server antwortet mit `auth_ok` (nur beim Pairing mit `token` zum Speichern) oder `auth_err`.
+  4. Alle weiteren Kommandos werden erst nach `auth_ok` ausgeführt.
+
+Die Verbindung ist unverschlüsselt (ws): nur in vertrauenswürdigen Netzen nutzen.
 
 ## 3. Nachrichten (Client → Server)
 
 ### Pairing / Auth
 ```json
 { "type": "pair", "pin": "123456", "device_name": "Pixel 9 Pro" }
-{ "type": "auth", "token": "<hex-token>" }
+{ "type": "auth", "proof": "<hex-hmac>" }
 ```
 
 ### Maus / Touchpad
@@ -44,7 +47,8 @@ Unterstützte `name`-Werte (v1): `"lock_screen"`.
 
 ## 4. Nachrichten (Server → Client)
 ```json
+{ "type": "hello", "nonce": "<hex>" }
 { "type": "auth_ok", "token": "<hex-token>", "host": "cedrikpc" }
-{ "type": "auth_err", "reason": "invalid_pin" }
+{ "type": "auth_err", "reason": "invalid_pin" }  // auch: invalid_token, locked (5 falsche PINs = 60 s Sperre)
 { "type": "pong" }
 ```
