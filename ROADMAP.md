@@ -18,41 +18,41 @@ Aufwand: **S** = kleine Änderung, **M** = mehrere Dateien in App und Receiver, 
 Von Cedrik auf echten Geräten ausprobiert (2026-12-22): „funktioniert alles soweit“, Maus bestätigt.
 
 ## Prioritäten von Cedrik
-1. Maus, Maustasten, Tastatur richtig gut.
-2. **PC ausschalten** und die weiteren Power-Funktionen.
+1. Als erstes Neues: **PC ausschalten** und die weiteren Power-Funktionen.
+2. Maus, Maustasten, Tastatur richtig gut (die Basis läuft bereits).
 3. Eigener Punkt für **PowerPoint**.
 4. Weitere sinnvolle Funktionen aus der anderen App.
 
 ---
 
-## Phase 1 – Maus und Tastatur vollständig (v0.3)
-
-| # | Funktion | Details | Aufwand |
-|---|---|---|---|
-| 1.1 | Scrollen | Zwei-Finger-Wischen und/oder Scrollleiste am Rand; vertikal und horizontal. Protokoll `mouse_scroll` existiert. | S |
-| 1.2 | Gesten | Zwei-Finger-Tipp = Rechtsklick, Tippen-und-Ziehen für Drag & Drop (neu: `mouse_down`/`mouse_up`), Mittelklick | M |
-| 1.3 | Zeigergefühl | Einstellbare Geschwindigkeit, Beschleunigung, Nachkommareste sammeln statt runden (kleine Bewegungen gehen sonst verloren), Scrollrichtung | S |
-| 1.4 | Live-Tastatur | Jeder Tastendruck geht sofort an den PC, statt Text erst abzuschicken; Umlaute und Emoji testen | M |
-| 1.5 | Sondertasten | Esc, Tab, Pfeile, Entf, Pos1/Ende, Bild auf/ab, F1–F12 | S |
-| 1.6 | Kombinationen | Strg, Alt, Shift, Win als Haltetasten; Schnellknöpfe Kopieren, Einfügen, Rückgängig, Alt+Tab, Win+D | M |
-| 1.7 | Komfort | Bildschirm bleibt an, Vibration beim Klick, Querformat, Lautstärketasten des Handys steuern den PC | S |
-
-**Fertig, wenn:** Man einen Ordner öffnen, eine Datei ziehen, durch eine Webseite scrollen und einen Text mit Umlauten und Strg+C/V schreiben kann – ohne die PC-Tastatur anzufassen.
-
-## Phase 2 – Power (v0.4)
+## Phase 1 – Power, zuerst PC ausschalten (v0.3)
 
 | # | Funktion | Windows | Linux | Aufwand |
 |---|---|---|---|---|
-| 2.1 | Herunterfahren | `shutdown /s /t 0` | `systemctl poweroff` | S |
-| 2.2 | Neustart | `shutdown /r /t 0` | `systemctl reboot` | S |
-| 2.3 | Energie sparen / Ruhezustand | System-API bzw. `shutdown /h` | `systemctl suspend` / `hibernate` | S–M |
-| 2.4 | Abmelden | `shutdown /l` | je nach Desktop (`loginctl`) | S–M |
-| 2.5 | Timer („in 30 Minuten aus“) mit Abbrechen | Receiver-seitig | Receiver-seitig | M |
-| 2.6 | **Einschalten per Wake-on-LAN** | App speichert die MAC-Adresse beim Koppeln und sendet ein Magic Packet | gleich | M |
+| 1.1 | Herunterfahren | `shutdown /s /t 0` | `systemctl poweroff` | S |
+| 1.2 | Neustart | `shutdown /r /t 0` | `systemctl reboot` | S |
+| 1.3 | Energie sparen / Ruhezustand | System-API bzw. `shutdown /h` | `systemctl suspend` / `hibernate` | S–M |
+| 1.4 | Abmelden | `shutdown /l` | je nach Desktop (`loginctl`) | S–M |
+| 1.5 | Timer („in 30 Minuten aus“) mit Abbrechen | Receiver-seitig | Receiver-seitig | M |
+| 1.6 | **Einschalten per Wake-on-LAN** | App speichert die MAC-Adresse beim Koppeln und sendet ein Magic Packet | gleich | M |
 
-Regeln: Jede Aktion braucht eine **Rückfrage in der App**. Der Receiver nimmt nur feste Aktionsnamen an, niemals freie Befehle. Zu 2.6: Muss im BIOS und am Netzwerkadapter aktiviert sein, funktioniert zuverlässig meist nur per LAN-Kabel und nicht aus jedem Ruhe-/Aus-Zustand.
+Regeln: Jede Aktion braucht eine **Rückfrage in der App**. Der Receiver nimmt nur feste Aktionsnamen an, niemals freie Befehle. Zu 1.6: Muss im BIOS und am Netzwerkadapter aktiviert sein, funktioniert zuverlässig meist nur per LAN-Kabel und nicht aus jedem Ruhe-/Aus-Zustand.
 
 **Fertig, wenn:** Ausschalten, Neustart und Standby auf Windows und Linux getestet sind und Wake-on-LAN an Cedriks PC geprüft ist.
+
+## Phase 2 – Maus und Tastatur vollständig (v0.4)
+
+| # | Funktion | Details | Aufwand |
+|---|---|---|---|
+| 2.1 | Scrollen | Zwei-Finger-Wischen und/oder Scrollleiste am Rand; vertikal und horizontal. Protokoll `mouse_scroll` existiert. | S |
+| 2.2 | Gesten | Zwei-Finger-Tipp = Rechtsklick, Tippen-und-Ziehen für Drag & Drop (neu: `mouse_down`/`mouse_up`), Mittelklick | 2. |
+| 2.3 | Zeigergefühl | Einstellbare Geschwindigkeit, Beschleunigung, Nachkommareste sammeln statt runden (kleine Bewegungen gehen sonst verloren), Scrollrichtung | S |
+| 2.4 | Live-Tastatur | Jeder Tastendruck geht sofort an den PC, statt Text erst abzuschicken; Umlaute und Emoji testen | 2. |
+| 2.5 | Sondertasten | Esc, Tab, Pfeile, Entf, Pos1/Ende, Bild auf/ab, F1–F12 | S |
+| 2.6 | Kombinationen | Strg, Alt, Shift, Win als Haltetasten; Schnellknöpfe Kopieren, Einfügen, Rückgängig, Alt+Tab, Win+D | 2. |
+| 2.7 | Komfort | Bildschirm bleibt an, Vibration beim Klick, Querformat, Lautstärketasten des Handys steuern den PC | S |
+
+**Fertig, wenn:** Man einen Ordner öffnen, eine Datei ziehen, durch eine Webseite scrollen und einen Text mit Umlauten und Strg+C/V schreiben kann – ohne die PC-Tastatur anzufassen.
 
 ## Phase 3 – PowerPoint / Präsentation (v0.5)
 
@@ -99,6 +99,12 @@ Tastenkürzel gelten für PowerPoint; bei LibreOffice Impress und Google Slides 
 | Eigene Layouts und Makros | Eigene Knöpfe mit Tastenfolgen | L |
 | Gamepad | Virtueller Xbox-Controller; Windows braucht einen Treiber, Linux `uinput` | L |
 | Bildschirm aufs Handy | Live-Bild mit Touch-Steuerung (ursprünglich „Phase 2“ des Konzepts) | L |
+
+## Querschnitt (bei jedem Release)
+- App und Receiver können auseinanderlaufen (v0.2.0 passt nicht zu älteren): Protokollversion im `hello` mitschicken und in der App „Bitte Receiver aktualisieren“ anzeigen (S, am besten mit Phase 1)
+- Testen: Auto-Connect nach Receiver-Neustart und nach IP-Wechsel
+- Grenzen der PC-Suche: nur im selben WLAN (Tailscale: manuelle IP); VPN am Handy kann stören; Windows-Firewall für private Netze erlauben
+- Per IP gekoppelten PC mit dem später gefundenen Namen zusammenführen (S)
 
 ## Später / offen
 - **iOS** wieder aktivieren (`if: false` in `.github/workflows/build.yml` entfernen, Job in `release` eintragen; unsignierte IPA, kein freier Mac-Runner am 2026-12-22)
