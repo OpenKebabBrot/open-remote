@@ -99,3 +99,6 @@ GitHub Actions baut alle vier Plattformen und hängt die Dateien automatisch an 
 ## Lizenz
 
 MIT, siehe [`LICENSE`](LICENSE).
+
+## Roadmap
+Siehe [ROADMAP.md](ROADMAP.md).
