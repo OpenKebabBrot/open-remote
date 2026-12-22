@@ -45,11 +45,11 @@ Regeln: Jede Aktion braucht eine **Rückfrage in der App**. Der Receiver nimmt n
 | # | Funktion | Details | Aufwand |
 |---|---|---|---|
 | 2.1 | Scrollen | Zwei-Finger-Wischen und/oder Scrollleiste am Rand; vertikal und horizontal. Protokoll `mouse_scroll` existiert. | S |
-| 2.2 | Gesten | Zwei-Finger-Tipp = Rechtsklick, Tippen-und-Ziehen für Drag & Drop (neu: `mouse_down`/`mouse_up`), Mittelklick | 2. |
+| 2.2 | Gesten | Zwei-Finger-Tipp = Rechtsklick, Tippen-und-Ziehen für Drag & Drop (neu: `mouse_down`/`mouse_up`), Mittelklick | M |
 | 2.3 | Zeigergefühl | Einstellbare Geschwindigkeit, Beschleunigung, Nachkommareste sammeln statt runden (kleine Bewegungen gehen sonst verloren), Scrollrichtung | S |
-| 2.4 | Live-Tastatur | Jeder Tastendruck geht sofort an den PC, statt Text erst abzuschicken; Umlaute und Emoji testen | 2. |
+| 2.4 | Live-Tastatur | Jeder Tastendruck geht sofort an den PC, statt Text erst abzuschicken; Umlaute und Emoji testen | M |
 | 2.5 | Sondertasten | Esc, Tab, Pfeile, Entf, Pos1/Ende, Bild auf/ab, F1–F12 | S |
-| 2.6 | Kombinationen | Strg, Alt, Shift, Win als Haltetasten; Schnellknöpfe Kopieren, Einfügen, Rückgängig, Alt+Tab, Win+D | 2. |
+| 2.6 | Kombinationen | Strg, Alt, Shift, Win als Haltetasten; Schnellknöpfe Kopieren, Einfügen, Rückgängig, Alt+Tab, Win+D | M |
 | 2.7 | Komfort | Bildschirm bleibt an, Vibration beim Klick, Querformat, Lautstärketasten des Handys steuern den PC | S |
 
 **Fertig, wenn:** Man einen Ordner öffnen, eine Datei ziehen, durch eine Webseite scrollen und einen Text mit Umlauten und Strg+C/V schreiben kann – ohne die PC-Tastatur anzufassen.
