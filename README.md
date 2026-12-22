@@ -19,7 +19,7 @@ Fertige Dateien gibt es unter **[Releases](https://github.com/OpenKebabBrot/open
 | Windows-PC | `open-remote-receiver-windows.exe` |
 | Linux-PC (x86_64) | `open-remote-receiver-linux-x86_64` |
 | Android-Handy | `open-remote-android.apk` |
-| iPhone | `open-remote-ios-unsigned.ipa` (siehe Hinweise unten) |
+| iPhone | vorerst keine Datei, folgt später |
 
 ## Installation
 
@@ -52,22 +52,15 @@ Signatur-Fingerabdruck (SHA-256) der offiziellen APKs:
 `6B:5D:5C:2E:56:C8:70:E9:18:E9:0A:4A:65:EF:0A:62:DC:23:7A:1A:9B:39:63:24:D4:F9:86:DE:82:32:44:1B`
 
 ### Handy: iPhone
-Apple erlaubt keine Installation von Apps außerhalb des App Stores ohne Signatur. Die `.ipa` ist deshalb **unsigniert**:
-1. Auf dem PC/Mac [Sideloadly](https://sideloadly.io) oder [AltStore](https://altstore.io) installieren.
-2. iPhone per Kabel verbinden, die `.ipa` reinziehen und mit deiner Apple-ID signieren.
-3. Auf dem iPhone: **Einstellungen → Allgemein → VPN & Geräteverwaltung** → deiner Apple-ID vertrauen.
-4. Beim ersten Start die Frage nach dem **lokalen Netzwerk** erlauben.
-
-Mit einer kostenlosen Apple-ID läuft die App **7 Tage** und muss danach neu signiert werden.
+iOS ist vorerst ausgesetzt und folgt später.
 
 ## Verbinden
 
-1. PC und Handy müssen im **selben WLAN** sein, oder beide im selben **Tailscale**-Netz.
-2. IP-Adresse des PCs herausfinden:
-   - Windows: `ipconfig` → „IPv4-Adresse“
-   - Linux: `ip -4 addr` oder `hostname -I`
-   - Tailscale: die `100.x.y.z`-Adresse aus der Tailscale-App
-3. In der App IP und PIN eingeben und verbinden.
+1. Receiver am PC starten, PC und Handy ins **selbe WLAN** bringen.
+2. In der App den PC in der Liste antippen und beim ersten Mal den **PIN** eingeben. Danach verbindet sich die App von selbst.
+3. Wird der PC nicht gefunden (z. B. über **Tailscale** oder bei aktivem VPN): **IP-Adresse manuell eingeben**.
+
+Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. App und Receiver ab v0.2.0 gehören zusammen, ältere Versionen passen nicht dazu.
 
 ## Probleme?
 

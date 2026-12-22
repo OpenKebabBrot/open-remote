@@ -23,4 +23,4 @@ cargo build --release
 ```bash
 cargo run --release
 ```
-Die Konsole zeigt Hostname, Port und den 6-stelligen PIN. Der PIN wird bei jedem Start neu erzeugt.
+Die Konsole zeigt Hostname, Port und den 6-stelligen PIN. Der PIN wird bei jedem Start neu erzeugt; gekoppelte Geräte bleiben gespeichert (`open-remote/tokens` unter `%LOCALAPPDATA%` bzw. `~/.config`, zum Entkoppeln löschen).

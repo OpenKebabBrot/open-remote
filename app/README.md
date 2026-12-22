@@ -1,6 +1,6 @@
 # open-remote app (Handy)
 
-Flutter-App für Android und iOS: mit dem PC verbinden (IP + PIN), Touchpad, Tastatur, Medientasten.
+Flutter-App für Android und iOS: PC im WLAN finden und verbinden (PIN beim ersten Mal), Touchpad, Tastatur, Medientasten.
 
 ## Bauen
 
