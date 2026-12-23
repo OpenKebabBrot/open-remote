@@ -97,6 +97,7 @@ Tastenkürzel gelten für PowerPoint; bei LibreOffice Impress und Google Slides 
 | App-Starter | Fest am PC eingerichtete Programme/Befehle starten | M |
 | Gyro-Maus | Zeiger durch Neigen (auch als Laserpointer) | M |
 | Eigene Layouts und Makros | Eigene Knöpfe mit Tastenfolgen | L |
+| **Handy als Webcam** (von Cedrik gewünscht) | Kamerabild des Handys erscheint am PC als Kamera für Calls/Streaming; Front-/Rückkamera wählbar. Linux: `v4l2loopback` (Kernelmodul); Windows: virtuelle Kamera (Windows 11 bringt eine API mit, Windows 10 braucht einen Treiber). Erst nach Phase 6, damit das Bild verschlüsselt übertragen wird. Mikrofon ist nicht enthalten | L |
 | Gamepad | Virtueller Xbox-Controller; Windows braucht einen Treiber, Linux `uinput` | L |
 | Bildschirm aufs Handy | Live-Bild mit Touch-Steuerung (ursprünglich „Phase 2“ des Konzepts) | L |
 
@@ -110,7 +111,7 @@ Tastenkürzel gelten für PowerPoint; bei LibreOffice Impress und Google Slides 
 - **iOS** wieder aktivieren (`if: false` in `.github/workflows/build.yml` entfernen, Job in `release` eintragen; unsignierte IPA, kein freier Mac-Runner am 2026-12-22)
 
 ## Nicht geplant (Vorschlag, Cedrik kann ändern)
-Monect-Konto und Internet-Relay (Tailscale reicht), Werbung/Abo, Layout-Store, KI-Assistent, Handy als Webcam/Mikrofon, Projektor Handy→PC, virtuelle Monitore, Bluetooth/USB-Verbindung.
+Monect-Konto und Internet-Relay (Tailscale reicht), Werbung/Abo, Layout-Store, KI-Assistent, Handy als Mikrofon, Projektor Handy→PC, virtuelle Monitore, Bluetooth/USB-Verbindung.
 
 ## Was wir besser machen wollen
 Nutzer bemängeln bei Monect vor allem Verbindungsabbrüche, Werbung und das Abo, außerdem eine schwächere iOS-Version. Für uns heißt das: **Verbindungsstabilität geht vor neuen Funktionen.**
