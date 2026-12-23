@@ -71,18 +71,29 @@ impl InputController {
         }
     }
 
-    pub fn action(&mut self, name: &str) {
+    pub fn action(&mut self, name: &str) -> Result<(), String> {
         if name == "lock_screen" {
             #[cfg(target_os = "windows")]
-            let _ = Command::new("rundll32.exe")
+            return Command::new("rundll32.exe")
                 .args(["user32.dll,LockWorkStation"])
-                .spawn();
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("Sperren fehlgeschlagen: {e}"));
 
             #[cfg(target_os = "linux")]
-            let _ = Command::new("loginctl").arg("lock-session").spawn();
+            return Command::new("loginctl")
+                .arg("lock-session")
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("Sperren fehlgeschlagen: {e}"));
 
             #[cfg(target_os = "macos")]
-            let _ = Command::new("pmset").args(["displaysleepnow"]).spawn();
+            return Command::new("pmset")
+                .args(["displaysleepnow"])
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("Sperren fehlgeschlagen: {e}"));
         }
+        Err("Unbekannte Aktion".into())
     }
 }

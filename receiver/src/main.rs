@@ -1,5 +1,6 @@
 mod auth;
 mod input;
+mod power;
 mod protocol;
 
 use axum::{
@@ -15,26 +16,37 @@ use mdns_sd::{ServiceDaemon, ServiceInfo};
 use std::{
     net::SocketAddr,
     sync::{Arc, Mutex},
+    time::Duration,
 };
+use tokio::sync::broadcast;
 use tracing::{info, warn};
 
 use auth::Auth;
 use input::InputController;
-use protocol::{ClientMessage, ServerMessage};
+use power::{PowerAction, PowerTimer};
+use protocol::{ClientMessage, ServerMessage, PROTOCOL_VERSION};
 
 const PORT: u16 = 7878;
 
 struct AppState {
     host: String,
+    mac: Option<String>,
     auth: Mutex<Auth>,
     input: Mutex<InputController>,
+    timer: Arc<Mutex<PowerTimer>>,
+    events: broadcast::Sender<ServerMessage>,
 }
 
 fn start_mdns(host: &str) -> Option<ServiceDaemon> {
     let mdns = ServiceDaemon::new().ok()?;
     let service_type = "_openremote._tcp.local.";
     let host_fqdn = format!("{host}.local.");
-    let properties = [("v", "1"), ("host", host), ("os", std::env::consts::OS)];
+    let version = PROTOCOL_VERSION.to_string();
+    let properties = [
+        ("v", version.as_str()),
+        ("host", host),
+        ("os", std::env::consts::OS),
+    ];
     let info = ServiceInfo::new(service_type, host, &host_fqdn, "", PORT, &properties[..])
         .ok()?
         .enable_addr_auto();
@@ -51,6 +63,7 @@ async fn main() {
         .ok()
         .and_then(|h| h.into_string().ok())
         .unwrap_or_else(|| "open-remote-pc".to_string());
+    let mac = power::detect_mac();
     let auth = Auth::load(auth::token_file());
     let input = match InputController::new() {
         Ok(i) => i,
@@ -65,16 +78,21 @@ async fn main() {
     let _mdns = start_mdns(&host);
 
     println!("========================================");
-    println!(" open-remote receiver");
+    println!(" open-remote receiver (Protokoll v{PROTOCOL_VERSION})");
     println!(" Host : {host}");
     println!(" Port : {PORT}");
+    println!(" MAC  : {}", mac.as_deref().unwrap_or("nicht erkannt"));
     println!(" PIN  : {}", auth.pin);
     println!("========================================");
 
+    let (events, _) = broadcast::channel(16);
     let state = Arc::new(AppState {
         host,
+        mac,
         auth: Mutex::new(auth),
         input: Mutex::new(input),
+        timer: Arc::new(Mutex::new(PowerTimer::default())),
+        events,
     });
 
     let app = Router::new()
@@ -96,70 +114,259 @@ async fn ws_handler(
     ws.on_upgrade(move |socket| handle_socket(socket, state))
 }
 
+async fn recv_event(
+    events: &mut Option<broadcast::Receiver<ServerMessage>>,
+) -> Result<ServerMessage, broadcast::error::RecvError> {
+    match events {
+        Some(rx) => rx.recv().await,
+        None => std::future::pending().await,
+    }
+}
+
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     let mut authed = false;
+    let mut events: Option<broadcast::Receiver<ServerMessage>> = None;
     let nonce = auth::random_hex();
-    if send_json(&mut socket, &ServerMessage::Hello { nonce: nonce.clone() }).await.is_err() {
+    if send_json(
+        &mut socket,
+        &ServerMessage::Hello {
+            version: PROTOCOL_VERSION,
+            nonce: nonce.clone(),
+        },
+    )
+    .await
+    .is_err()
+    {
         return;
     }
 
-    while let Some(Ok(msg)) = socket.recv().await {
-        let Message::Text(text) = msg else {
-            continue;
-        };
-
-        let Ok(parsed) = serde_json::from_str::<ClientMessage>(&text) else {
-            warn!("Ungültige Nachricht: {text}");
-            continue;
-        };
-
-        match parsed {
-            ClientMessage::Pair { pin, device_name } => {
-                let result = state.auth.lock().unwrap().pair(&pin);
-                let reply = match result {
-                    Ok(token) => {
-                        authed = true;
-                        info!("Gerät gekoppelt: {:?}", device_name);
-                        ServerMessage::AuthOk { token: Some(token), host: state.host.clone() }
+    loop {
+        tokio::select! {
+            ev = recv_event(&mut events) => {
+                match ev {
+                    Ok(msg) => {
+                        if send_json(&mut socket, &msg).await.is_err() {
+                            break;
+                        }
                     }
-                    Err(reason) => ServerMessage::AuthErr { reason: reason.into() },
-                };
-                let _ = send_json(&mut socket, &reply).await;
-            }
-            ClientMessage::Auth { proof } => {
-                let known = state.auth.lock().unwrap().check_proof(&nonce, &proof);
-                let reply = if known {
-                    authed = true;
-                    ServerMessage::AuthOk { token: None, host: state.host.clone() }
-                } else {
-                    ServerMessage::AuthErr { reason: "invalid_token".into() }
-                };
-                let _ = send_json(&mut socket, &reply).await;
-            }
-            ClientMessage::Ping => {
-                let _ = send_json(&mut socket, &ServerMessage::Pong).await;
-            }
-            cmd if authed => {
-                let mut input = state.input.lock().unwrap();
-                match cmd {
-                    ClientMessage::MouseMove { dx, dy } => input.mouse_move(dx, dy),
-                    ClientMessage::MouseClick { button } => input.mouse_click(&button),
-                    ClientMessage::MouseScroll { dx, dy } => input.mouse_scroll(dx, dy),
-                    ClientMessage::Text { value } => input.text(&value),
-                    ClientMessage::Key { code } => input.key(&code),
-                    ClientMessage::Action { name } => input.action(&name),
-                    _ => {}
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        let snapshot = state.timer.lock().unwrap().state();
+                        if send_json(&mut socket, &snapshot).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Closed) => break,
                 }
             }
-            _ => {
+            incoming = socket.recv() => {
+                let Some(Ok(msg)) = incoming else {
+                    break;
+                };
+                let Message::Text(text) = msg else {
+                    continue;
+                };
+
+                let Ok(parsed) = serde_json::from_str::<ClientMessage>(&text) else {
+                    warn!("Ungültige Nachricht: {text}");
+                    continue;
+                };
+
+                match parsed {
+                    ClientMessage::Pair { pin, device_name } => {
+                        let result = state.auth.lock().unwrap().pair(&pin);
+                        match result {
+                            Ok(token) => {
+                                authed = true;
+                                info!("Gerät gekoppelt: {:?}", device_name);
+                                // Erst nach Auth abonnieren und Snapshot unter demselben Lock lesen.
+                                let timer_state = {
+                                    let guard = state.timer.lock().unwrap();
+                                    events = Some(state.events.subscribe());
+                                    guard.state()
+                                };
+                                let reply = ServerMessage::AuthOk {
+                                    token: Some(token),
+                                    host: state.host.clone(),
+                                    mac: state.mac.clone(),
+                                };
+                                let _ = send_json(&mut socket, &reply).await;
+                                let _ = send_json(&mut socket, &timer_state).await;
+                            }
+                            Err(reason) => {
+                                let _ = send_json(
+                                    &mut socket,
+                                    &ServerMessage::AuthErr { reason: reason.into() },
+                                )
+                                .await;
+                            }
+                        }
+                    }
+                    ClientMessage::Auth { proof } => {
+                        let known = state.auth.lock().unwrap().check_proof(&nonce, &proof);
+                        if known {
+                            authed = true;
+                            let timer_state = {
+                                let guard = state.timer.lock().unwrap();
+                                events = Some(state.events.subscribe());
+                                guard.state()
+                            };
+                            let reply = ServerMessage::AuthOk {
+                                token: None,
+                                host: state.host.clone(),
+                                mac: state.mac.clone(),
+                            };
+                            let _ = send_json(&mut socket, &reply).await;
+                            let _ = send_json(&mut socket, &timer_state).await;
+                        } else {
+                            let _ = send_json(
+                                &mut socket,
+                                &ServerMessage::AuthErr { reason: "invalid_token".into() },
+                            )
+                            .await;
+                        }
+                    }
+                    ClientMessage::Ping => {
+                        let _ = send_json(&mut socket, &ServerMessage::Pong).await;
+                    }
+                    cmd if authed => {
+                        handle_authed(&mut socket, &state, cmd).await;
+                    }
+                    _ => {
+                        let _ = send_json(
+                            &mut socket,
+                            &ServerMessage::AuthErr {
+                                reason: "unauthorized".into(),
+                            },
+                        )
+                        .await;
+                    }
+                }
+            }
+        }
+    }
+}
+
+async fn handle_authed(socket: &mut WebSocket, state: &Arc<AppState>, cmd: ClientMessage) {
+    match cmd {
+        ClientMessage::MouseMove { dx, dy } => state.input.lock().unwrap().mouse_move(dx, dy),
+        ClientMessage::MouseClick { button } => state.input.lock().unwrap().mouse_click(&button),
+        ClientMessage::MouseScroll { dx, dy } => state.input.lock().unwrap().mouse_scroll(dx, dy),
+        ClientMessage::Text { value } => state.input.lock().unwrap().text(&value),
+        ClientMessage::Key { code } => state.input.lock().unwrap().key(&code),
+        ClientMessage::Action { name } => handle_action(socket, state, &name).await,
+        ClientMessage::PowerTimer { action, seconds } => {
+            let Some(parsed) = PowerAction::parse(&action) else {
                 let _ = send_json(
-                    &mut socket,
-                    &ServerMessage::AuthErr {
-                        reason: "unauthorized".into(),
+                    socket,
+                    &ServerMessage::ActionErr {
+                        name: action,
+                        reason: "Unbekannte Power-Aktion".into(),
+                    },
+                )
+                .await;
+                return;
+            };
+            if let Err(reason) = PowerTimer::schedule(
+                &state.timer,
+                parsed,
+                seconds,
+                state.events.clone(),
+                PowerAction::execute,
+            ) {
+                let _ = send_json(
+                    socket,
+                    &ServerMessage::ActionErr {
+                        name: action,
+                        reason,
                     },
                 )
                 .await;
             }
+        }
+        ClientMessage::PowerTimerCancel => {
+            PowerTimer::cancel_and_broadcast(&state.timer, &state.events, true);
+        }
+        _ => {}
+    }
+}
+
+async fn handle_action(socket: &mut WebSocket, state: &Arc<AppState>, name: &str) {
+    if name == "lock_screen" {
+        let reply = match state.input.lock().unwrap().action("lock_screen") {
+            Ok(()) => ServerMessage::ActionOk {
+                name: name.to_string(),
+            },
+            Err(reason) => ServerMessage::ActionErr {
+                name: name.to_string(),
+                reason,
+            },
+        };
+        let _ = send_json(socket, &reply).await;
+        return;
+    }
+
+    let Some(action) = PowerAction::parse(name) else {
+        let _ = send_json(
+            socket,
+            &ServerMessage::ActionErr {
+                name: name.to_string(),
+                reason: "Unbekannte Aktion".into(),
+            },
+        )
+        .await;
+        return;
+    };
+
+    // Sofortige Power-Aktion hebt laufenden Timer atomar auf, damit er nach dem Aufwachen nicht feuert.
+    PowerTimer::cancel_and_broadcast(&state.timer, &state.events, false);
+
+    if action == PowerAction::Sleep {
+        // Antwort senden, bevor SetSuspendState den Thread bis zum Aufwachen blockiert.
+        let _ = send_json(
+            socket,
+            &ServerMessage::ActionOk {
+                name: name.to_string(),
+            },
+        )
+        .await;
+        let events = state.events.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            if let Err(reason) = action.execute() {
+                warn!("Sleep fehlgeschlagen: {reason}");
+                let _ = events.send(ServerMessage::ActionErr {
+                    name: action.as_str().to_string(),
+                    reason,
+                });
+            }
+        });
+        return;
+    }
+
+    let res = tokio::task::spawn_blocking(move || action.execute()).await;
+    match res {
+        Ok(Ok(())) => {
+            let _ = send_json(
+                socket,
+                &ServerMessage::ActionOk {
+                    name: name.to_string(),
+                },
+            )
+            .await;
+        }
+        Ok(Err(reason)) => {
+            warn!("Aktion {name} fehlgeschlagen: {reason}");
+            let _ = send_json(
+                socket,
+                &ServerMessage::ActionErr {
+                    name: name.to_string(),
+                    reason,
+                },
+            )
+            .await;
+        }
+        Err(e) => {
+            warn!("Aktion {name} abgebrochen: {e}");
         }
     }
 }

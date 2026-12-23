@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+pub const PROTOCOL_VERSION: u32 = 2;
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
@@ -11,18 +13,41 @@ pub enum ClientMessage {
     Text { value: String },
     Key { code: String },
     Action { name: String },
+    PowerTimer { action: String, seconds: u64 },
+    PowerTimerCancel,
     Ping,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
-    Hello { nonce: String },
+    Hello {
+        version: u32,
+        nonce: String,
+    },
     AuthOk {
         #[serde(skip_serializing_if = "Option::is_none")]
         token: Option<String>,
         host: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        mac: Option<String>,
     },
-    AuthErr { reason: String },
+    AuthErr {
+        reason: String,
+    },
+    ActionOk {
+        name: String,
+    },
+    ActionErr {
+        name: String,
+        reason: String,
+    },
+    PowerTimerState {
+        active: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        action: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        remaining_seconds: Option<u64>,
+    },
     Pong,
 }

@@ -39,6 +39,7 @@ Von Cedrik auf echten Geräten ausprobiert (2026-12-22): „funktioniert alles s
 Regeln: Jede Aktion braucht eine **Rückfrage in der App**. Der Receiver nimmt nur feste Aktionsnamen an, niemals freie Befehle. Zu 1.6: Muss im BIOS und am Netzwerkadapter aktiviert sein, funktioniert zuverlässig meist nur per LAN-Kabel und nicht aus jedem Ruhe-/Aus-Zustand.
 
 **Fertig, wenn:** Ausschalten, Neustart und Standby auf Windows und Linux getestet sind und Wake-on-LAN an Cedriks PC geprüft ist.
+*(Stand 2026-12-23: 1.1–1.6 + Protokollversion v2 im Code umgesetzt; Fokus laut Cedrik vorerst auf Windows + Android, andere OS später. Hardwaretest am Windows-PC + Android steht noch aus.)*
 
 ## Phase 2 – Maus und Tastatur vollständig (v0.4)
 
