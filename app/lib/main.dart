@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart'; // ignore: deprecated_member_use
+import 'package:flutter/services.dart';
 import 'package:nsd/nsd.dart' as nsd;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int protocolVersion = 2;
+import 'controls.dart';
+import 'remote.dart';
+
+const int protocolVersion = 3;
+const deviceChannel = MethodChannel('open_remote/device');
 final _hexByteRe = RegExp(r'^[0-9a-fA-F]{2}$');
 
 void main() {
@@ -23,10 +27,39 @@ class OpenRemoteApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'open-remote',
-      theme: ThemeData.dark(useMaterial3: true),
+      theme: remoteTheme(),
       home: const RemoteHomePage(),
     );
   }
+}
+
+/// Nur dunkel, ruhige neutrale Flächen, Salbei für Aktion und Auswahl.
+ThemeData remoteTheme() {
+  const sage = Color(0xFFABC7A2);
+  final colors = ColorScheme.fromSeed(seedColor: sage, brightness: Brightness.dark).copyWith(
+    primary: sage,
+    onPrimary: const Color(0xFF17210F),
+    secondaryContainer: const Color(0xFF293329),
+    onSecondaryContainer: const Color(0xFFDCE8D7),
+    surface: const Color(0xFF101210),
+    surfaceContainerLow: const Color(0xFF161916),
+    surfaceContainer: const Color(0xFF1B1E1B),
+    surfaceContainerHigh: const Color(0xFF222622),
+    surfaceContainerHighest: const Color(0xFF2B302B),
+  );
+  const shape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8)));
+  const size = Size(48, 48);
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    scaffoldBackgroundColor: colors.surface,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: size, shape: shape),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: size, shape: shape),
+    ),
+  );
 }
 
 class Pc {
@@ -67,7 +100,7 @@ String authError(String? reason) => switch (reason) {
 
 String? protocolWarning(int? serverVersion) {
   if (serverVersion == null || serverVersion < protocolVersion) {
-    return 'Receiver ist veraltet – bitte Receiver aktualisieren (Power-Funktionen ggf. nicht verfügbar).';
+    return 'Receiver ist veraltet – bitte Receiver aktualisieren (neue Tasten, Ziehen und Power ggf. nicht verfügbar).';
   }
   if (serverVersion > protocolVersion) {
     return 'App ist veraltet – bitte open-remote App aktualisieren.';
@@ -297,6 +330,8 @@ class RemoteHomePage extends StatefulWidget {
 class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObserver {
   final _textCtrl = TextEditingController();
   final _timerNotifier = ValueNotifier<_ActivePowerTimer?>(null);
+  late final _remote = Remote(_send, onUnsupported: _snack);
+  String _deviceState = '';
 
   nsd.Discovery? _discovery;
   List<Pc> _pcs = [];
@@ -316,13 +351,34 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _remote.addListener(_syncDevice);
+    deviceChannel.setMethodCallHandler(_onDeviceCall);
     _init();
+  }
+
+  Future<void> _onDeviceCall(MethodCall call) async {
+    if (call.method != 'volumeKey' || !_connected) return;
+    final args = call.arguments as Map;
+    _remote.volumeKey(args['up'] == true, repeat: args['repeat'] == true);
+  }
+
+  /// Bildschirm anlassen und Lautstärketasten abfangen nur, solange verbunden.
+  void _syncDevice() {
+    final settings = {
+      'keepScreenOn': _connected && _remote.keepScreenOn,
+      'captureVolume': _connected && _remote.volumeKeys,
+    };
+    if (_deviceState == settings.toString()) return;
+    _deviceState = settings.toString();
+    // Ohne nativen Teil (iOS, Tests) passiert nichts.
+    deviceChannel.invokeMethod<void>('configure', settings).catchError((Object _) {});
   }
 
   Future<void> _init() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() => _prefs = prefs);
+    _remote.load(prefs);
     _retry = Timer.periodic(const Duration(seconds: 10), (_) => _reconnect());
     _reconnect();
     await _search();
@@ -359,13 +415,8 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     ];
     if (!mounted) return;
     setState(() => _pcs = pcs);
-    // Zuletzt genutzter PC hat vielleicht eine neue IP bekommen.
-    final last = _prefs?.getString('last_name');
-    for (final pc in pcs) {
-      if (_autoConnect && _channel == null && pc.name == last && _tokenFor(pc) != null) {
-        _connect(pc);
-      }
-    }
+    // Eine neue Adresse nie allein aufgrund des mDNS-Namens übernehmen.
+    _reconnect();
   }
 
   String _txt(nsd.Service s, String key) {
@@ -432,8 +483,19 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
   }
 
   Future<void> _select(Pc pc) async {
+    if (_tokenFor(pc) != null) {
+      final known = _prefs?.getString('address:${pc.name}') ??
+          (_prefs?.getString('last_name') == pc.name ? _prefs?.getString('last_address') : null);
+      if (known != pc.address) {
+        final ok = await _confirm('Andere PC-Adresse?',
+            'Prüfe am PC, ob ${pc.address} zu ${pc.name} gehört. Der Name allein ist kein Identitätsnachweis.',
+            confirmLabel: 'Verbinden');
+        if (!mounted || !ok) return;
+      }
+      _autoConnect = true;
+      return _connect(pc);
+    }
     _autoConnect = true;
-    if (_tokenFor(pc) != null) return _connect(pc);
     final pin = await _ask('PIN für ${pc.name}', 'Die 6 Ziffern aus dem Receiver-Fenster', number: true);
     if (pin != null && mounted) await _connect(pc, pin: pin);
   }
@@ -507,6 +569,7 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     }
     _channel = channel;
     _clearTimer();
+    _remote.reset();
     setState(() {
       _current = pc;
       _connected = false;
@@ -526,13 +589,9 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
         _versionWarning = null;
         _status = status;
       });
-      // Alte Adresse tot, die Suche kennt aber schon die neue.
-      for (final p in _pcs) {
-        if (_autoConnect && pin == null && p.name == pc.name && p.address != pc.address && _tokenFor(p) != null) {
-          _connect(p);
-          break;
-        }
-      }
+      _remote.reset();
+      _syncDevice();
+
     }
 
     final unreachable = '${pc.name} ist nicht erreichbar. Läuft der Receiver und ist das Handy im selben Netz?';
@@ -555,6 +614,7 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
           }
           final serverVer = msg['version'] is int ? msg['version'] as int : null;
           setState(() => _versionWarning = protocolWarning(serverVer));
+          _remote.serverVersion = serverVer;
           final token = _tokenFor(pc);
           if (pin != null) {
             _send({'type': 'pair', 'pin': pin, 'device_name': 'Mobile'});
@@ -567,14 +627,16 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
             _connected = true;
             _status = 'Verbunden mit ${msg['host']}';
           });
+          _syncDevice();
           final prefs = _prefs;
           final token = msg['token'] as String?;
-          if (token != null) await prefs?.setString('token:${pc.name}', token);
+          if (pin != null && token != null) await prefs?.setString('token:${pc.name}', token);
           final rawMac = msg['mac'] as String?;
           if (rawMac != null && prefs?.getBool('mac_manual:${pc.name}') != true) {
             final normMac = normalizeMac(rawMac);
             if (normMac != null) await prefs?.setString('mac:${pc.name}', normMac);
           }
+          await prefs?.setString('address:${pc.name}', pc.address);
           await prefs?.setString('last_name', pc.name);
           await prefs?.setString('last_address', pc.address);
         } else if (type == 'auth_err') {
@@ -607,6 +669,7 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
 
   void _disconnect() {
     _autoConnect = false;
+    _remote.endDrag();
     _authTimeout?.cancel();
     _clearTimer();
     _channel?.sink.close();
@@ -616,6 +679,8 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
       _versionWarning = null;
       _status = '';
     });
+    _remote.reset();
+    _syncDevice();
   }
 
   void _send(Map<String, dynamic> payload) {
@@ -846,8 +911,10 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _remote.endDrag();
     if (state == AppLifecycleState.resumed) {
       _refreshTimerDisplay();
+      _remote.checkTalk();
       _reconnect();
       _search();
     }
@@ -862,6 +929,8 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     _authTimeout?.cancel();
     _timerTick?.cancel();
     _timerNotifier.dispose();
+    deviceChannel.setMethodCallHandler(null);
+    _remote.dispose();
     _channel?.sink.close();
     _channel = null;
     _textCtrl.dispose();
@@ -872,18 +941,34 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('open-remote'),
+        title: _connected
+            ? Text(_status, style: Theme.of(context).textTheme.titleMedium, maxLines: 2)
+            : const Text('open-remote'),
         actions: [
-          if (_connected)
-            IconButton(icon: const Icon(Icons.link_off), onPressed: _disconnect, tooltip: 'Trennen')
-          else
+          if (_connected) ...[
+            IconButton(
+              icon: const Icon(Icons.power_settings_new),
+              onPressed: _openPowerSheet,
+              tooltip: 'Power & Timer',
+            ),
+            IconButton(
+              icon: const Icon(Icons.tune),
+              onPressed: () => showRemoteSettings(context, _remote),
+              tooltip: 'Einstellungen',
+            ),
+            IconButton(icon: const Icon(Icons.link_off), onPressed: _disconnect, tooltip: 'Trennen'),
+          ] else
             IconButton(icon: const Icon(Icons.refresh), onPressed: _search, tooltip: 'Neu suchen'),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(12),
-        child: _connected ? _buildController() : _buildPcList(),
-      ),
+      body: _connected
+          ? ControlTabs(
+              remote: _remote,
+              textController: _textCtrl,
+              onLock: () => _runPowerAction('lock_screen'),
+              banners: _buildBanners(),
+            )
+          : SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: _buildPcList())),
     );
   }
 
@@ -932,14 +1017,15 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
                         FilledButton.tonalIcon(
                           onPressed: () => _wakePc(savedName, savedAddress),
                           icon: const Icon(Icons.power_settings_new),
                           label: const Text('Einschalten (WoL)'),
                         ),
-                        const SizedBox(width: 8),
                         TextButton.icon(
                           onPressed: () => _editMac(savedName),
                           icon: const Icon(Icons.edit, size: 18),
@@ -957,18 +1043,16 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     );
   }
 
-  Widget _buildController() {
-    return Column(
-      children: [
-        Text(_status, style: Theme.of(context).textTheme.labelLarge),
+  List<Widget> _buildBanners() {
+    return [
         if (_versionWarning != null)
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.only(top: 8),
+            margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.amber.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.amber.withValues(alpha: 0.6)),
             ),
             child: Row(
@@ -992,11 +1076,11 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
             }
             return Container(
               width: double.infinity,
-              margin: const EdgeInsets.only(top: 8),
+              margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
@@ -1017,132 +1101,6 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
             );
           },
         ),
-        const SizedBox(height: 8),
-        // Quick-Actions (Lautstärke, Media, Lock, Power)
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            IconButton.filledTonal(
-              onPressed: () => _send({'type': 'key', 'code': 'volume_down'}),
-              icon: const Icon(Icons.volume_down),
-              tooltip: 'Leiser',
-            ),
-            IconButton.filledTonal(
-              onPressed: () => _send({'type': 'key', 'code': 'volume_mute'}),
-              icon: const Icon(Icons.volume_off),
-              tooltip: 'Stumm',
-            ),
-            IconButton.filledTonal(
-              onPressed: () => _send({'type': 'key', 'code': 'volume_up'}),
-              icon: const Icon(Icons.volume_up),
-              tooltip: 'Lauter',
-            ),
-            IconButton.filledTonal(
-              onPressed: () => _send({'type': 'key', 'code': 'media_play_pause'}),
-              icon: const Icon(Icons.play_arrow),
-              tooltip: 'Play/Pause',
-            ),
-            IconButton.filledTonal(
-              onPressed: () => _runPowerAction('lock_screen'),
-              icon: const Icon(Icons.lock),
-              tooltip: 'Sperren',
-            ),
-            IconButton.filledTonal(
-              onPressed: _openPowerSheet,
-              icon: const Icon(Icons.power_settings_new),
-              tooltip: 'Power & Timer',
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        // Touchpad
-        Expanded(
-          child: GestureDetector(
-            onPanUpdate: (d) {
-              _send({
-                'type': 'mouse_move',
-                'dx': (d.delta.dx * 1.8).round(),
-                'dy': (d.delta.dy * 1.8).round(),
-              });
-            },
-            onTap: () => _send({'type': 'mouse_click', 'button': 'left'}),
-            onDoubleTap: () => _send({'type': 'mouse_click', 'button': 'double_left'}),
-            onLongPress: () => _send({'type': 'mouse_click', 'button': 'right'}),
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white10,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white24),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'Touchpad\n(Tippen = Links · Halten = Rechts)',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white54),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        // Maus-Tasten
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _send({'type': 'mouse_click', 'button': 'left'}),
-                child: const Text('Links'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _send({'type': 'mouse_click', 'button': 'right'}),
-                child: const Text('Rechts'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        // Tastatur-Eingabe
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _textCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Text an PC senden ...',
-                  isDense: true,
-                  border: OutlineInputBorder(),
-                ),
-                onSubmitted: (val) {
-                  if (val.isNotEmpty) {
-                    _send({'type': 'text', 'value': val});
-                    _textCtrl.clear();
-                  }
-                  _send({'type': 'key', 'code': 'enter'});
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              onPressed: () {
-                if (_textCtrl.text.isNotEmpty) {
-                  _send({'type': 'text', 'value': _textCtrl.text});
-                  _textCtrl.clear();
-                }
-              },
-              icon: const Icon(Icons.send),
-            ),
-            IconButton(
-              onPressed: () => _send({'type': 'key', 'code': 'backspace'}),
-              icon: const Icon(Icons.backspace_outlined),
-            ),
-          ],
-        ),
-      ],
-    );
+    ];
   }
 }

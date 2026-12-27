@@ -47,7 +47,56 @@ impl InputController {
         let _ = self.enigo.text(value);
     }
 
-    pub fn key(&mut self, code: &str) {
+    pub fn drag(&mut self, down: bool) -> bool {
+        self.enigo
+            .button(
+                Button::Left,
+                if down {
+                    Direction::Press
+                } else {
+                    Direction::Release
+                },
+            )
+            .is_ok()
+    }
+
+    pub fn key(&mut self, code: &str, modifiers: &[String]) {
+        let Some((key, mods)) = Self::chord(code, modifiers) else {
+            return;
+        };
+        let mut pressed = Vec::new();
+        for m in &mods {
+            if self.enigo.key(*m, Direction::Press).is_err() {
+                break;
+            }
+            pressed.push(*m);
+        }
+        if pressed.len() == mods.len() {
+            let _ = self.enigo.key(key, Direction::Click);
+        }
+        for m in pressed.into_iter().rev() {
+            let _ = self.enigo.key(m, Direction::Release);
+        }
+    }
+
+    fn chord(code: &str, modifiers: &[String]) -> Option<(Key, Vec<Key>)> {
+        if modifiers.len() > 4 {
+            return None;
+        }
+        let mut mods = Vec::new();
+        for name in modifiers {
+            let m = match name.as_str() {
+                "ctrl" => Key::Control,
+                "alt" => Key::Alt,
+                "shift" => Key::Shift,
+                "win" => Key::Meta,
+                _ => return None,
+            };
+            if mods.contains(&m) {
+                return None;
+            }
+            mods.push(m);
+        }
         let key = match code {
             "enter" => Some(Key::Return),
             "backspace" => Some(Key::Backspace),
@@ -64,11 +113,29 @@ impl InputController {
             "media_play_pause" => Some(Key::MediaPlayPause),
             "media_next" => Some(Key::MediaNextTrack),
             "media_prev" => Some(Key::MediaPrevTrack),
-            _ => None,
+            "delete" => Some(Key::Delete),
+            "home" => Some(Key::Home),
+            "end" => Some(Key::End),
+            "page_up" => Some(Key::PageUp),
+            "page_down" => Some(Key::PageDown),
+            "f1" => Some(Key::F1),
+            "f2" => Some(Key::F2),
+            "f3" => Some(Key::F3),
+            "f4" => Some(Key::F4),
+            "f5" => Some(Key::F5),
+            "f6" => Some(Key::F6),
+            "f7" => Some(Key::F7),
+            "f8" => Some(Key::F8),
+            "f9" => Some(Key::F9),
+            "f10" => Some(Key::F10),
+            "f11" => Some(Key::F11),
+            "f12" => Some(Key::F12),
+            _ => match code.as_bytes() {
+                [c @ (b'a'..=b'z' | b'0'..=b'9')] => Some(Key::Unicode(*c as char)),
+                _ => None,
+            },
         };
-        if let Some(k) = key {
-            let _ = self.enigo.key(k, Direction::Click);
-        }
+        Some((key?, mods))
     }
 
     pub fn action(&mut self, name: &str) -> Result<(), String> {
@@ -95,5 +162,33 @@ impl InputController {
                 .map_err(|e| format!("Sperren fehlgeschlagen: {e}"));
         }
         Err("Unbekannte Aktion".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn presentation_and_shortcuts() {
+        assert_eq!(
+            InputController::chord("f5", &["shift".into()]),
+            Some((Key::F5, vec![Key::Shift]))
+        );
+        assert_eq!(
+            InputController::chord("c", &["ctrl".into()]),
+            Some((Key::Unicode('c'), vec![Key::Control]))
+        );
+        for code in ["page_up", "page_down", "b", "w", "f12", "escape"] {
+            assert!(InputController::chord(code, &[]).is_some());
+        }
+    }
+    #[test]
+    fn reject_invalid_chords() {
+        for code in ["", "f13", "ab"] {
+            assert!(InputController::chord(code, &[]).is_none());
+        }
+        for mods in [vec!["other".into()], vec!["ctrl".into(), "ctrl".into()]] {
+            assert!(InputController::chord("c", &mods).is_none());
+        }
     }
 }

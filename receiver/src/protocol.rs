@@ -1,17 +1,19 @@
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    Pair { pin: String, device_name: Option<String> },
+    Pair { pin: String },
     Auth { proof: String },
+    MouseDown,
+    MouseUp,
     MouseMove { dx: i32, dy: i32 },
     MouseClick { button: String },
     MouseScroll { dx: i32, dy: i32 },
     Text { value: String },
-    Key { code: String },
+    Key { code: String, #[serde(default)] modifiers: Vec<String> },
     Action { name: String },
     PowerTimer { action: String, seconds: u64 },
     PowerTimerCancel,
@@ -50,4 +52,16 @@ pub enum ServerMessage {
         remaining_seconds: Option<u64>,
     },
     Pong,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn legacy_key_and_v3_drag() {
+        let key = serde_json::from_str::<ClientMessage>(r#"{"type":"key","code":"enter"}"#).unwrap();
+        assert!(matches!(key, ClientMessage::Key { modifiers, .. } if modifiers.is_empty()));
+        assert!(matches!(serde_json::from_str(r#"{"type":"mouse_down"}"#), Ok(ClientMessage::MouseDown)));
+        assert!(matches!(serde_json::from_str(r#"{"type":"mouse_up"}"#), Ok(ClientMessage::MouseUp)));
+    }
 }

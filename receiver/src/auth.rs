@@ -83,6 +83,9 @@ impl Auth {
             tracing::warn!("Kopplung nicht speicherbar ({e}), gilt nur bis zum Neustart");
         }
         self.tokens.insert(token.clone());
+        while self.pin == pin {
+            self.pin = rand::thread_rng().gen_range(100_000..1_000_000).to_string();
+        }
         Ok(token)
     }
 
@@ -123,5 +126,19 @@ mod tests {
         }
         assert_eq!(a.pair(&pin), Err("locked"));
         let _ = fs::remove_file(&file);
+    }
+
+    #[test]
+    fn pin_rotates_without_revoking_existing_devices() {
+        let path = std::env::temp_dir().join(format!("remote-test-{}", random_hex()));
+        let mut auth = Auth::load(path.clone());
+        let first = auth.pin.clone();
+        let token = auth.pair(&first).unwrap();
+        assert_ne!(auth.pin, first);
+        assert_eq!(auth.pair(&first), Err("invalid_pin"));
+        let next = auth.pin.clone();
+        assert!(auth.pair(&next).is_ok());
+        assert!(auth.check_proof("test", &proof(&token, "test")));
+        fs::remove_file(path).unwrap();
     }
 }

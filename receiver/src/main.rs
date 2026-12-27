@@ -33,6 +33,7 @@ struct AppState {
     mac: Option<String>,
     auth: Mutex<Auth>,
     input: Mutex<InputController>,
+    drag: std::sync::atomic::AtomicBool,
     timer: Arc<Mutex<PowerTimer>>,
     events: broadcast::Sender<ServerMessage>,
 }
@@ -91,6 +92,7 @@ async fn main() {
         mac,
         auth: Mutex::new(auth),
         input: Mutex::new(input),
+        drag: false.into(),
         timer: Arc::new(Mutex::new(PowerTimer::default())),
         events,
     });
@@ -111,7 +113,7 @@ async fn ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_socket(socket, state))
+    ws.max_message_size(65536).max_frame_size(65536).on_upgrade(move |socket| handle_socket(socket, state))
 }
 
 async fn recv_event(
@@ -123,7 +125,19 @@ async fn recv_event(
     }
 }
 
+// A drag belongs to one socket. Release on close, cancellation or inactivity.
+struct Drag<'a>(&'a AppState);
+
+impl Drop for Drag<'_> {
+    fn drop(&mut self) {
+        self.0.input.lock().unwrap().drag(false);
+        self.0.drag.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
+    let mut drag = None;
+    let mut deadline = tokio::time::Instant::now();
     let mut authed = false;
     let mut events: Option<broadcast::Receiver<ServerMessage>> = None;
     let nonce = auth::random_hex();
@@ -142,6 +156,7 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
 
     loop {
         tokio::select! {
+            _ = tokio::time::sleep_until(deadline), if drag.is_some() => drag = None,
             ev = recv_event(&mut events) => {
                 match ev {
                     Ok(msg) => {
@@ -167,17 +182,24 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
                 };
 
                 let Ok(parsed) = serde_json::from_str::<ClientMessage>(&text) else {
-                    warn!("Ungültige Nachricht: {text}");
+                    warn!("Ungültige Nachricht");
                     continue;
                 };
 
                 match parsed {
-                    ClientMessage::Pair { pin, device_name } => {
-                        let result = state.auth.lock().unwrap().pair(&pin);
+                    ClientMessage::Pair { pin } => {
+                        let result = {
+                            let mut auth = state.auth.lock().unwrap();
+                            let result = auth.pair(&pin);
+                            if result.is_ok() {
+                                println!(" Neue PIN für weitere Geräte: {}", auth.pin);
+                            }
+                            result
+                        };
                         match result {
                             Ok(token) => {
                                 authed = true;
-                                info!("Gerät gekoppelt: {:?}", device_name);
+                                info!("Gerät gekoppelt");
                                 // Erst nach Auth abonnieren und Snapshot unter demselben Lock lesen.
                                 let timer_state = {
                                     let guard = state.timer.lock().unwrap();
@@ -228,7 +250,22 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
                     ClientMessage::Ping => {
                         let _ = send_json(&mut socket, &ServerMessage::Pong).await;
                     }
+                    ClientMessage::MouseDown if authed => {
+                        if !state.drag.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                            if state.input.lock().unwrap().drag(true) {
+                                drag = Some(Drag(&state));
+                                deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+                            } else {
+                                state.drag.store(false, std::sync::atomic::Ordering::Release);
+                            }
+                        }
+                    }
+                    ClientMessage::MouseUp if authed => drag = None,
+                    ClientMessage::MouseClick { .. } if state.drag.load(std::sync::atomic::Ordering::Acquire) => {}
                     cmd if authed => {
+                        if drag.is_some() && matches!(cmd, ClientMessage::MouseMove { .. }) {
+                            deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+                        }
                         handle_authed(&mut socket, &state, cmd).await;
                     }
                     _ => {
@@ -252,7 +289,7 @@ async fn handle_authed(socket: &mut WebSocket, state: &Arc<AppState>, cmd: Clien
         ClientMessage::MouseClick { button } => state.input.lock().unwrap().mouse_click(&button),
         ClientMessage::MouseScroll { dx, dy } => state.input.lock().unwrap().mouse_scroll(dx, dy),
         ClientMessage::Text { value } => state.input.lock().unwrap().text(&value),
-        ClientMessage::Key { code } => state.input.lock().unwrap().key(&code),
+        ClientMessage::Key { code, modifiers } => state.input.lock().unwrap().key(&code, &modifiers),
         ClientMessage::Action { name } => handle_action(socket, state, &name).await,
         ClientMessage::PowerTimer { action, seconds } => {
             let Some(parsed) = PowerAction::parse(&action) else {

@@ -4,6 +4,8 @@ Steuere deinen PC vom Handy aus: Touchpad, Tastatur und Medientasten. Läuft nur
 
 > **v0.3.0 · Protokoll v2** – Power, Timer und Wake-on-LAN sind implementiert. Der Praxistest mit Windows und Android steht noch aus.
 
+> **Lokale Vorschau · Protokoll v3** – App und Receiver gemeinsam aktualisieren. Die Downloads von v0.3.0 enthalten diese Änderungen noch nicht. Nach erfolgreicher Kopplung zeigt der Receiver eine neue PIN für das nächste Gerät.
+
 ## So funktioniert's
 
 1. Auf dem **PC** läuft der *Receiver* und zeigt beim Start einen 6-stelligen **PIN**.
@@ -67,14 +69,14 @@ Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. F
 | Problem | Lösung |
 |---|---|
 | App verbindet nicht | Gleiches Netz? Läuft der Receiver noch? Port 7878 in der Firewall frei? |
-| PIN falsch | Der PIN ändert sich bei jedem Neustart des Receivers, neuen PIN vom PC ablesen. |
+| PIN falsch | Der PIN ändert sich bei jedem Neustart und ab Protokoll v3 auch nach jeder erfolgreichen Kopplung, neuen PIN vom PC ablesen. |
 | Linux: „braucht eine X11-Sitzung“ | Mit Xorg statt Wayland anmelden (siehe oben). |
 | iPhone: App startet nicht mehr | 7 Tage abgelaufen, mit Sideloadly/AltStore neu signieren. |
 
 ## Sicherheit
 
 - Kein Server im Internet: Handy und PC sprechen direkt miteinander.
-- Steuern darf nur, wer den PIN kennt bzw. danach einen gespeicherten Token hat.
+- Die App prüft die Identität des PCs nicht kryptografisch. Beim Koppeln gehen PIN und Token im Klartext über das Netz. Keine Passwörter über die Fernsteuerung eingeben.
 - Die Verbindung ist **nicht verschlüsselt** (`ws://`). Nur in vertrauenswürdigen Netzen oder über Tailscale (dort ist die Verbindung verschlüsselt) nutzen.
 
 ## Selbst bauen
@@ -91,7 +93,7 @@ Für Wake-on-LAN übernimmt die App die vom PC gemeldete MAC-Adresse. Nur fehlen
 
 ## Roadmap
 
-Nach dem Hardwaretest und der Freigabe folgen Maus und Tastatur, danach Präsentationen. Siehe [Roadmap](ROADMAP.md).
+Die v3-Vorschau enthält Zwei-Finger-Scrollen, Drag-and-drop, Live-Tastatur mit Kürzeln sowie eine Präsentationsansicht mit Folientasten, Zeiger und Timer. Die Hardwareabnahme steht aus. Siehe [Roadmap](ROADMAP.md).
 
 ## Neue Version veröffentlichen (Maintainer)
 

@@ -4,7 +4,11 @@ Stand: 2026-12-27, nach v0.3.0. Vorlage: Monect PC Remote. Ziel: die nützlichen
 
 Aufwand: **S** = kleine Änderung, **M** = mehrere Dateien in App und Receiver, **L** = eigenes Teilprojekt. Die Reihenfolge ist ein Vorschlag.
 
-## Stand heute (v0.3.0)
+## Lokale Vorschau (Protokoll v3, nicht veröffentlicht)
+
+Phase 2 und 3.1–3.6 sind implementiert. App und Receiver gemeinsam testen. Offen: Android-/Windows-Praxistest inklusive Power, Gesten, Lautstärketasten und PowerPoint. Foliennummer und Notizen (3.7) später. Die PIN wechselt nach erfolgreicher Kopplung; TLS und kryptografische PC-Identität fehlen weiterhin.
+
+## Letztes Release (v0.3.0)
 
 | Bereich | Vorhanden |
 |---|---|
@@ -19,7 +23,7 @@ Aufwand: **S** = kleine Änderung, **M** = mehrere Dateien in App und Receiver, 
 Nur v0.2.0 von Cedrik auf echten Geräten ausprobiert (2026-12-22): „funktioniert alles soweit“, Maus bestätigt.
 
 ## Prioritäten von Cedrik
-1. Windows + Android prüfen: Timer starten, neu verbinden, ersetzen und abbrechen. Nach dem Speichern offener Arbeit Power-Aktionen und Wake-on-LAN testen. Erst danach Phase 2 freigeben.
+1. Windows + Android prüfen: Timer starten, neu verbinden, ersetzen und abbrechen. Nach dem Speichern offener Arbeit Power-Aktionen und Wake-on-LAN testen. Erst danach die Vorschau zur Veröffentlichung freigeben.
 2. Maus, Maustasten, Tastatur richtig gut (die Basis läuft bereits).
 3. Eigener Punkt für **PowerPoint**.
 4. Weitere sinnvolle Funktionen aus der anderen App.
