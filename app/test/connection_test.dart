@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:open_remote_app/transport.dart';
 
 import 'package:flutter/material.dart'; // ignore: deprecated_member_use
 import 'package:flutter/services.dart';
@@ -28,7 +29,21 @@ void main() {
         }
       }
 
-      final server = (await tester.runAsync(() => HttpServer.bind(InternetAddress.loopbackIPv4, 0)))!;
+      final server = (await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('remote-fixture-');
+        try {
+          final key = '${dir.path}/key.pem';
+          final cert = '${dir.path}/cert.pem';
+          final result = await Process.run('openssl', ['req', '-x509', '-newkey',
+            'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+            '-keyout', key, '-out', cert]);
+          expect(result.exitCode, 0);
+          return await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0,
+            SecurityContext()..useCertificateChain(cert)..usePrivateKey(key));
+        } finally {
+          await dir.delete(recursive: true);
+        }
+      }))!;
       await tester.runAsync(() async {
         server.listen((request) async {
           final socket = await WebSocketTransformer.upgrade(request);
@@ -42,8 +57,9 @@ void main() {
       });
 
       final address = '127.0.0.1:${server.port}';
+      final hash = (await tester.runAsync(() => inspectIdentity(Uri.parse('wss://$address/ws'))))!;
       SharedPreferences.setMockInitialValues(
-          {'last_name': 'testpc', 'last_address': address, 'token:testpc': 'geheim'});
+          {'last_name': 'testpc', 'last_address': address, 'tls:testpc': hash, 'token4:$hash': 'geheim'});
       await tester.runAsync(() async {
         await tester.pumpWidget(const OpenRemoteApp());
       });

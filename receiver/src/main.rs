@@ -1,3 +1,4 @@
+mod identity;
 mod auth;
 mod input;
 mod power;
@@ -65,7 +66,10 @@ async fn main() {
         .and_then(|h| h.into_string().ok())
         .unwrap_or_else(|| "open-remote-pc".to_string());
     let mac = power::detect_mac();
-    let auth = Auth::load(auth::token_file());
+    rustls::crypto::ring::default_provider().install_default().expect("TLS-Provider");
+    let file = auth::token_file();
+    let (tls, fingerprint) = identity::load(file.parent().unwrap()).await.expect("TLS-Identität");
+    let auth = Auth::load(file);
     let input = match InputController::new() {
         Ok(i) => i,
         Err(e) => {
@@ -83,6 +87,7 @@ async fn main() {
     println!(" Host : {host}");
     println!(" Port : {PORT}");
     println!(" MAC  : {}", mac.as_deref().unwrap_or("nicht erkannt"));
+    println!(" SHA-256: {fingerprint}");
     println!(" PIN  : {}", auth.pin);
     println!("========================================");
 
@@ -102,11 +107,8 @@ async fn main() {
         .with_state(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], PORT));
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .expect("Port 7878 konnte nicht gebunden werden");
-    info!("WebSocket-Server läuft auf ws://{addr}/ws");
-    axum::serve(listener, app).await.unwrap();
+    info!("WebSocket-Server auf wss://{addr}/ws");
+    axum_server::bind_rustls(addr, tls).serve(app.into_make_service()).await.unwrap();
 }
 
 async fn ws_handler(

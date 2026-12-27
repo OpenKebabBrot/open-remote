@@ -45,7 +45,7 @@ pub fn token_file() -> PathBuf {
         .or_else(|| var("HOME").map(|h| h.join(".config")))
         .unwrap_or_default()
         .join("open-remote")
-        .join("tokens")
+        .join("tokens-v4")
 }
 
 impl Auth {

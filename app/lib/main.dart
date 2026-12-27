@@ -10,6 +10,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'controls.dart';
+import 'transport.dart';
 import 'remote.dart';
 
 const int protocolVersion = 3;
@@ -424,7 +425,11 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     return v == null ? '' : utf8.decode(v, allowMalformed: true);
   }
 
-  String? _tokenFor(Pc pc) => _prefs?.getString('token:${pc.name}');
+  String? _identity(Pc pc) => _prefs?.getString('tls:${pc.name}');
+  String? _tokenFor(Pc pc) {
+    final hash = _identity(pc);
+    return hash == null ? null : _prefs?.getString('token4:$hash');
+  }
   String? _macFor(String name) => _prefs?.getString('mac:$name');
 
   void _snack(String message) {
@@ -482,8 +487,17 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     if (_tokenFor(pc) != null) _connect(pc);
   }
 
-  Future<void> _select(Pc pc) async {
-    if (_tokenFor(pc) != null) {
+  Widget? _pairAgain(Pc pc) {
+    if (_identity(pc) == null) return null;
+    return IconButton(
+      tooltip: 'Neu koppeln',
+      icon: const Icon(Icons.link),
+      onPressed: () => _select(pc, renew: true),
+    );
+  }
+
+  Future<void> _select(Pc pc, {bool renew = false}) async {
+    if (!renew && _tokenFor(pc) != null) {
       final known = _prefs?.getString('address:${pc.name}') ??
           (_prefs?.getString('last_name') == pc.name ? _prefs?.getString('last_address') : null);
       if (known != pc.address) {
@@ -495,9 +509,22 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
       _autoConnect = true;
       return _connect(pc);
     }
-    _autoConnect = true;
-    final pin = await _ask('PIN für ${pc.name}', 'Die 6 Ziffern aus dem Receiver-Fenster', number: true);
-    if (pin != null && mounted) await _connect(pc, pin: pin);
+    _autoConnect = false;
+    try {
+      final hash = await inspectIdentity(Uri.parse('wss://${pc.address}/ws'));
+      if (!mounted) return;
+      final display = RegExp('.{8}').allMatches(hash).map((m) => m[0]).join(' ');
+      final confirmed = await _confirm('PC überprüfen',
+          'Vergleiche SHA-256 mit dem Receiver-Fenster auf deinem PC. Nur bei vollständiger Übereinstimmung fortfahren.\n\n$display',
+          confirmLabel: 'Stimmt überein');
+      if (!confirmed || !mounted) return;
+      final pin = await _ask('PIN für ${pc.name}', 'Die 6 Ziffern aus dem Receiver-Fenster', number: true);
+      if (pin == null || !mounted) return;
+      _autoConnect = true;
+      await _connect(pc, pin: pin, identity: hash);
+    } catch (_) {
+      if (mounted) _snack('TLS-Verbindung fehlgeschlagen. Receiver aktualisieren und Adresse prüfen.');
+    }
   }
 
   Future<void> _manual() async {
@@ -555,12 +582,16 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
     return result == true;
   }
 
-  Future<void> _connect(Pc pc, {String? pin}) async {
+  Future<void> _connect(Pc pc, {String? pin, String? identity}) async {
+    final hash = identity ?? _identity(pc);
+    if (hash == null) return;
     _channel?.sink.close();
     final WebSocketChannel channel;
     try {
+      final uri = Uri.parse('wss://${pc.address}/ws');
       channel = IOWebSocketChannel.connect(
-        Uri.parse('ws://${pc.address}/ws'),
+        uri,
+        customClient: pinnedClient(uri, hash),
         pingInterval: const Duration(seconds: 5),
       );
     } on FormatException {
@@ -630,7 +661,10 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
           _syncDevice();
           final prefs = _prefs;
           final token = msg['token'] as String?;
-          if (pin != null && token != null) await prefs?.setString('token:${pc.name}', token);
+          if (pin != null && token != null) {
+            await prefs?.setString('token4:$hash', token);
+            await prefs?.setString('tls:${pc.name}', hash);
+          }
           final rawMac = msg['mac'] as String?;
           if (rawMac != null && prefs?.getBool('mac_manual:${pc.name}') != true) {
             final normMac = normalizeMac(rawMac);
@@ -640,7 +674,7 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
           await prefs?.setString('last_name', pc.name);
           await prefs?.setString('last_address', pc.address);
         } else if (type == 'auth_err') {
-          if (msg['reason'] == 'invalid_token') await _prefs?.remove('token:${pc.name}');
+          if (msg['reason'] == 'invalid_token') await _prefs?.remove('token4:$hash');
           fail(authError(msg['reason'] as String?));
         } else if (type == 'power_timer_state') {
           _applyTimerState(msg);
@@ -996,6 +1030,7 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
               leading: const Icon(Icons.computer),
               title: Text(pc.name),
               subtitle: Text([pc.os, pc.address].where((s) => s.isNotEmpty).join(' · ')),
+              trailing: _pairAgain(pc),
               onTap: () => _select(pc),
             ),
           ),
@@ -1013,6 +1048,7 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
                           ? 'Offline · $savedAddress\nMAC: $savedMac'
                           : 'Offline · $savedAddress · Tippen zum Verbinden',
                     ),
+                    trailing: _pairAgain(Pc(savedName, savedAddress, '')),
                     onTap: () => _select(Pc(savedName, savedAddress, '')),
                   ),
                   Padding(

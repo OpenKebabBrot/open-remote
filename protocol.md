@@ -6,7 +6,7 @@
 - **Tailscale / Manuell:** Direkte Eingabe von `<ip>:7878` (z. B. `100.100.215.20:7878`).
 
 ## 2. Transport & Pairing
-- **Endpunkt:** `ws://<host>:7878/ws`
+- **Endpunkt:** `wss://<host>:7878/ws`
 - **Format:** JSON-Nachrichten (UTF-8 Text-Frames).
 - **Authentifizierung:**
   1. Server sendet nach dem Verbinden `hello` mit Protokollversion `version` (`3`) und einer zufälligen `nonce`.
@@ -17,7 +17,7 @@
   4. Direkt nach `auth_ok` sendet der Server den aktuellen `power_timer_state`.
   5. Alle weiteren Kommandos werden erst nach `auth_ok` ausgeführt.
 
-Maximal 64 KiB pro WebSocket-Nachricht. Die Verbindung ist unverschlüsselt (`ws`): PIN, Token beim Koppeln und getippter Text sind nicht geschützt. Nur in vertrauenswürdigen Netzen nutzen.
+Maximal 64 KiB pro WebSocket-Nachricht. TLS ist Pflicht. Vor dem ersten Pairing vergleicht der Benutzer SHA-256 des DER-Zertifikats mit der Receiver-Konsole. Die App akzeptiert anschließend nur dieses Zertifikat. Alte Klartext-Tokens werden nicht übernommen.
 
 ## 3. Nachrichten (Client → Server)
 

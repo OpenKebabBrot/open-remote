@@ -6,7 +6,7 @@ Aufwand: **S** = kleine Änderung, **M** = mehrere Dateien in App und Receiver, 
 
 ## Lokale Vorschau (Protokoll v3, nicht veröffentlicht)
 
-Phase 2 und 3.1–3.6 sind implementiert. App und Receiver gemeinsam testen. Offen: Android-/Windows-Praxistest inklusive Power, Gesten, Lautstärketasten und PowerPoint. Foliennummer und Notizen (3.7) später. Die PIN wechselt nach erfolgreicher Kopplung; TLS und kryptografische PC-Identität fehlen weiterhin.
+Phase 2 und 3.1–3.6 sind implementiert. App und Receiver gemeinsam testen. Offen: Android-/Windows-Praxistest inklusive Power, Gesten, Lautstärketasten und PowerPoint. Foliennummer und Notizen (3.7) später. Die PIN wechselt nach erfolgreicher Kopplung; TLS und Zertifikatsbindung sind umgesetzt. Bei einem Identitätswechsel „Neu koppeln“ wählen.
 
 ## Letztes Release (v0.3.0)
 
@@ -89,7 +89,7 @@ Tastenkürzel gelten für PowerPoint; bei LibreOffice Impress und Google Slides 
 - Hinweis „Update verfügbar“ (S)
 
 ## Phase 6 – Sicherheit (vor Zwischenablage, Dateien und Bild)
-- Verschlüsselte Verbindung (TLS mit beim Koppeln gemerktem Zertifikat) (M–L). Heute ist `ws` Klartext: Getippter Text, auch Passwörter, ist im Netz mitlesbar.
+- Umgesetzt: TLS mit beim Koppeln bestätigtem SHA-256-Fingerabdruck.
 - PIN-Sperre pro Gerät statt global (heute kann ein fremdes Gerät die Kopplung für alle blockieren) (S)
 - Geräteliste mit Namen und Widerruf (S)
 - Rechte pro Gerät (z. B. Power oder Dateien abschalten) (M)

@@ -2,9 +2,9 @@
 
 Steuere deinen PC vom Handy aus: Touchpad, Tastatur und Medientasten. Läuft nur in deinem eigenen WLAN oder Tailscale-Netz, ohne Cloud und ohne Account.
 
-> **v0.3.0 · Protokoll v2** – Power, Timer und Wake-on-LAN sind implementiert. Der Praxistest mit Windows und Android steht noch aus.
+> **v0.5.0 · Protokoll v3** – verschlüsselte Verbindung, Touchpad, Live-Tastatur und Präsentation.
 
-> **Lokale Vorschau · Protokoll v3** – App und Receiver gemeinsam aktualisieren. Die Downloads von v0.3.0 enthalten diese Änderungen noch nicht. Nach erfolgreicher Kopplung zeigt der Receiver eine neue PIN für das nächste Gerät.
+> **Update von v0.3.0:** App und Receiver gemeinsam aktualisieren und einmal neu koppeln. Bestehende Klartext-Kopplungen funktionieren nicht mehr.
 
 ## So funktioniert's
 
@@ -62,7 +62,7 @@ iOS ist vorerst ausgesetzt und folgt später.
 2. In der App den PC in der Liste antippen und beim ersten Mal den **PIN** eingeben. Danach verbindet sich die App von selbst.
 3. Wird der PC nicht gefunden (z. B. über **Tailscale** oder bei aktivem VPN): **IP-Adresse manuell eingeben**.
 
-Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. Für Power und Timer beide Geräte auf v0.3.0 aktualisieren, ältere Versionen passen nicht dazu.
+Vergleiche vor Eingabe der PIN den vollständigen SHA-256-Fingerabdruck auf dem Handy und im Receiver-Fenster. Bei einer Abweichung abbrechen. Die PIN wechselt nach erfolgreicher Kopplung.
 
 ## Probleme?
 
@@ -76,8 +76,8 @@ Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. F
 ## Sicherheit
 
 - Kein Server im Internet: Handy und PC sprechen direkt miteinander.
-- Die App prüft die Identität des PCs nicht kryptografisch. Beim Koppeln gehen PIN und Token im Klartext über das Netz. Keine Passwörter über die Fernsteuerung eingeben.
-- Die Verbindung ist **nicht verschlüsselt** (`ws://`). Nur in vertrauenswürdigen Netzen oder über Tailscale (dort ist die Verbindung verschlüsselt) nutzen.
+- Die App merkt sich das bestätigte Zertifikat. Bei einem Wechsel des PCs oder nach Verlust der Identitätsdatei muss die Kopplung neu eingerichtet werden.
+- WebSocket über TLS (wss), kein Klartext-Rückfall. Port 7878 nur im privaten Netz oder über Tailscale freigeben.
 
 ## Selbst bauen
 
@@ -93,7 +93,7 @@ Für Wake-on-LAN übernimmt die App die vom PC gemeldete MAC-Adresse. Nur fehlen
 
 ## Roadmap
 
-Die v3-Vorschau enthält Zwei-Finger-Scrollen, Drag-and-drop, Live-Tastatur mit Kürzeln sowie eine Präsentationsansicht mit Folientasten, Zeiger und Timer. Die Hardwareabnahme steht aus. Siehe [Roadmap](ROADMAP.md).
+Protokoll v3 enthält Zwei-Finger-Scrollen, Drag-and-drop, Live-Tastatur mit Kürzeln sowie eine Präsentationsansicht mit Folientasten, Zeiger und Timer. Die Hardwareabnahme steht aus. Siehe [Roadmap](ROADMAP.md).
 
 ## Neue Version veröffentlichen (Maintainer)
 
