@@ -36,6 +36,13 @@ class Pc {
   final String os;
 }
 
+String timerPrompt(String pc, String action, int minutes, String? previous) {
+  final unit = minutes == 1 ? 'Minute' : 'Minuten';
+  final plan = '$pc in $minutes $unit: ${powerActionLabel(action)}?';
+  if (previous == null) return plan;
+  return '$plan\n\nDer laufende Timer (${powerActionLabel(previous)}) wird ersetzt.';
+}
+
 class _ActivePowerTimer {
   const _ActivePowerTimer(this.action, this.endsAt);
   final String action;
@@ -633,12 +640,12 @@ class _RemoteHomePageState extends State<RemoteHomePage> with WidgetsBindingObse
   Future<void> _schedulePowerTimer(String action, int minutes) async {
     final ch = _channel;
     if (!_connected || ch == null) return;
-    final label = powerActionLabel(action);
-    final pcName = _current?.name ?? 'PC';
+    final previous = _timerNotifier.value?.action;
+    final verb = previous == null ? 'Timer starten' : 'Timer ersetzen';
     final ok = await _confirm(
-      'Timer starten?',
-      '$pcName in $minutes Minuten: $label?',
-      confirmLabel: 'Timer starten',
+      '$verb?',
+      timerPrompt(_current?.name ?? 'PC', action, minutes, previous),
+      confirmLabel: verb,
       destructive: action == 'shutdown' || action == 'restart',
     );
     if (!ok || !mounted || !_connected || _channel != ch) return;

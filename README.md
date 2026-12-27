@@ -2,12 +2,12 @@
 
 Steuere deinen PC vom Handy aus: Touchpad, Tastatur und Medientasten. Läuft nur in deinem eigenen WLAN oder Tailscale-Netz, ohne Cloud und ohne Account.
 
-> Status: **v0.1, Phase 1 (Kern)**. Funktioniert, ist aber noch jung. Bildschirm-Übertragung kommt in Phase 2.
+> **v0.3.0 · Protokoll v2** – Power, Timer und Wake-on-LAN sind implementiert. Der Praxistest mit Windows und Android steht noch aus.
 
 ## So funktioniert's
 
 1. Auf dem **PC** läuft der *Receiver* und zeigt beim Start einen 6-stelligen **PIN**.
-2. In der **Handy-App** gibst du die IP-Adresse des PCs und den PIN ein.
+2. In der **Handy-App** wählst du den gefundenen PC aus und gibst den PIN ein.
 3. Fertig. Das Handy merkt sich die Kopplung, der PIN wird nur beim ersten Mal gebraucht.
 
 ## Download
@@ -60,7 +60,7 @@ iOS ist vorerst ausgesetzt und folgt später.
 2. In der App den PC in der Liste antippen und beim ersten Mal den **PIN** eingeben. Danach verbindet sich die App von selbst.
 3. Wird der PC nicht gefunden (z. B. über **Tailscale** oder bei aktivem VPN): **IP-Adresse manuell eingeben**.
 
-Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. App und Receiver ab v0.2.0 gehören zusammen, ältere Versionen passen nicht dazu.
+Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. Für Power und Timer beide Geräte auf v0.3.0 aktualisieren, ältere Versionen passen nicht dazu.
 
 ## Probleme?
 
@@ -75,7 +75,7 @@ Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. A
 
 - Kein Server im Internet: Handy und PC sprechen direkt miteinander.
 - Steuern darf nur, wer den PIN kennt bzw. danach einen gespeicherten Token hat.
-- Die Verbindung ist in v0.1 **nicht verschlüsselt** (`ws://`). Nur in vertrauenswürdigen Netzen oder über Tailscale (dort ist die Verbindung verschlüsselt) nutzen.
+- Die Verbindung ist **nicht verschlüsselt** (`ws://`). Nur in vertrauenswürdigen Netzen oder über Tailscale (dort ist die Verbindung verschlüsselt) nutzen.
 
 ## Selbst bauen
 
@@ -83,22 +83,20 @@ Die Verbindung ist unverschlüsselt: nur in vertrauenswürdigen Netzen nutzen. A
 - Handy-App (Flutter): siehe [`app/README.md`](app/README.md)
 - Protokoll: [`protocol.md`](protocol.md)
 
+## Power und Timer
+
+Unter **Power & Timer** eine Aktion auswählen und bestätigen. Der PC verwaltet genau einen Timer (1–1440 Minuten). Ein neuer ersetzt den bisherigen. Auch wenn das Handy die Verbindung verliert, läuft der Timer weiter. Zum Abbrechen erneut verbinden und **Abbrechen** wählen.
+
+Für Wake-on-LAN übernimmt die App die vom PC gemeldete MAC-Adresse. Nur fehlende oder falsche Adressen manuell ergänzen. Die Funktion in BIOS und Netzwerkadapter aktivieren. Am zuverlässigsten funktioniert das mit einem per LAN-Kabel angeschlossenen PC im selben Netz.
+
 ## Roadmap
 
-- **Phase 1 (jetzt):** Pairing per PIN, Touchpad, Tastatur, Medientasten, Bildschirm sperren
-- **Phase 2:** Live-Bildschirm mit Touch-Steuerung
-- **Phase 3:** Dateiübertragung, Gamepad, Zwischenablage, automatische PC-Suche in der App
+Nach dem Hardwaretest und der Freigabe folgen Maus und Tastatur, danach Präsentationen. Siehe [Roadmap](ROADMAP.md).
 
 ## Neue Version veröffentlichen (Maintainer)
 
-```bash
-git tag v0.1.0 && git push origin v0.1.0
-```
-GitHub Actions baut alle vier Plattformen und hängt die Dateien automatisch an ein neues Release. Die Versionsnummer der Apps kommt aus dem Tag (`v0.1.1` → `0.1.1`), die Build-Nummer steigt automatisch. Android-Releases brauchen die Repo-Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`, sonst bricht der Build ab.
+Ein neuer Versions-Tag startet den Release-Workflow für Android, Windows und Linux. Die Versionsnummer der Apps kommt aus dem Tag (`v0.1.1` → `0.1.1`), die Build-Nummer steigt automatisch. Android-Releases brauchen die Repo-Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`, sonst bricht der Build ab.
 
 ## Lizenz
 
 MIT, siehe [`LICENSE`](LICENSE).
-
-## Roadmap
-Siehe [ROADMAP.md](ROADMAP.md).

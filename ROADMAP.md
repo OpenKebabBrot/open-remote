@@ -1,24 +1,25 @@
 # open-remote – Roadmap
 
-Stand: 2026-12-22, nach v0.2.0. Vorlage: Monect PC Remote. Ziel: die nützlichen Funktionen übernehmen – **lokal, ohne Konto, ohne Cloud, ohne Werbung, ohne Abo**.
+Stand: 2026-12-27, nach v0.3.0. Vorlage: Monect PC Remote. Ziel: die nützlichen Funktionen übernehmen – **lokal, ohne Konto, ohne Cloud, ohne Werbung, ohne Abo**.
 
 Aufwand: **S** = kleine Änderung, **M** = mehrere Dateien in App und Receiver, **L** = eigenes Teilprojekt. Die Reihenfolge ist ein Vorschlag.
 
-## Stand heute (v0.2.0)
+## Stand heute (v0.3.0)
 
 | Bereich | Vorhanden |
 |---|---|
 | Verbindung | mDNS-Suche im WLAN, PIN-Kopplung (dauerhaft, HMAC), Auto-Connect, manuelle IP (auch Tailscale) |
 | Maus | Bewegen, Tippen = links, Doppeltipp, Halten = rechts, Tasten Links/Rechts |
 | Tastatur | Text senden, Enter, Backspace |
+| Power | Herunterfahren, Neustart, Standby, Ruhezustand, Abmelden, PC-Timer und Wake-on-LAN |
 | Sonstiges | Lautstärke, Stumm, Play/Pause, PC sperren |
 | Im Protokoll, aber ohne Knopf in der App | Scrollen, Mittelklick, Pfeiltasten, Esc, Tab, Titel vor/zurück |
 | Plattformen | Android; Receiver für Windows und Linux (X11/XWayland). iOS ausgesetzt |
 
-Von Cedrik auf echten Geräten ausprobiert (2026-12-22): „funktioniert alles soweit“, Maus bestätigt.
+Nur v0.2.0 von Cedrik auf echten Geräten ausprobiert (2026-12-22): „funktioniert alles soweit“, Maus bestätigt.
 
 ## Prioritäten von Cedrik
-1. Als erstes Neues: **PC ausschalten** und die weiteren Power-Funktionen.
+1. Windows + Android prüfen: Timer starten, neu verbinden, ersetzen und abbrechen. Nach dem Speichern offener Arbeit Power-Aktionen und Wake-on-LAN testen. Erst danach Phase 2 freigeben.
 2. Maus, Maustasten, Tastatur richtig gut (die Basis läuft bereits).
 3. Eigener Punkt für **PowerPoint**.
 4. Weitere sinnvolle Funktionen aus der anderen App.
@@ -34,7 +35,7 @@ Von Cedrik auf echten Geräten ausprobiert (2026-12-22): „funktioniert alles s
 | 1.3 | Energie sparen / Ruhezustand | System-API bzw. `shutdown /h` | `systemctl suspend` / `hibernate` | S–M |
 | 1.4 | Abmelden | `shutdown /l` | je nach Desktop (`loginctl`) | S–M |
 | 1.5 | Timer („in 30 Minuten aus“) mit Abbrechen | Receiver-seitig | Receiver-seitig | M |
-| 1.6 | **Einschalten per Wake-on-LAN** | App speichert die MAC-Adresse beim Koppeln und sendet ein Magic Packet | gleich | M |
+| 1.6 | **Einschalten per Wake-on-LAN** | App übernimmt die MAC-Adresse beim Verbinden, sofern gemeldet (manuell änderbar) und sendet ein Magic Packet | gleich | M |
 
 Regeln: Jede Aktion braucht eine **Rückfrage in der App**. Der Receiver nimmt nur feste Aktionsnamen an, niemals freie Befehle. Zu 1.6: Muss im BIOS und am Netzwerkadapter aktiviert sein, funktioniert zuverlässig meist nur per LAN-Kabel und nicht aus jedem Ruhe-/Aus-Zustand.
 

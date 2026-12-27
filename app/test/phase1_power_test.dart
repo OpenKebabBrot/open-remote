@@ -2,6 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_remote_app/main.dart';
 
 void main() {
+  test('Erster Timer ohne Ersetzungshinweis', () {
+    final prompt = timerPrompt('Büro', 'shutdown', 1, null);
+    expect(prompt, 'Büro in 1 Minute: ${powerActionLabel("shutdown")}?');
+  });
+
+  test('Wechsel nennt alte und neue Aktion', () {
+    final prompt = timerPrompt('PC', 'restart', 15, 'shutdown');
+    expect(prompt, contains('15 Minuten: ${powerActionLabel("restart")}'));
+    expect(prompt, contains('(${powerActionLabel("shutdown")}) wird ersetzt'));
+  });
+
   test('protocolWarning erkennt älteren und neueren Receiver', () {
     expect(protocolWarning(protocolVersion), isNull);
     expect(protocolWarning(null), contains('Receiver aktualisieren'));
